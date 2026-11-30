@@ -1,0 +1,27 @@
+name: Verify live Patente Studio PC 0.9.1 update URL
+on:
+  push:
+    branches: [patente-pc-091-corrective]
+    paths: ['.github/workflows/patente-pc-091-verify-live.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch exactly the URL used by the installed application
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --max-time 30 'https://raw.githubusercontent.com/Jorrob98/PROVA2026/main/patente-studio-updates/update.json' -o update.json
+          python3 - <<'PY'
+          import json,pathlib,subprocess,hashlib
+          m=json.loads(pathlib.Path('update.json').read_text())
+          assert m['version']=='0.9.1'
+          assert m['sha256']=='c7884056a0261888fb1c01271034e04da6ba7032caf3c52819cb96ceaf3cdda0'
+          assert m['url']=='https://raw.githubusercontent.com/Jorrob98/PROVA2026/main/patente-studio-updates/PatenteStudio-Originale-LAN-0.9.1-Windows.exe'
+          subprocess.run(['curl','--fail','--location','--retry','2','--max-time','90',m['url'],'-o','release.exe'],check=True)
+          b=pathlib.Path('release.exe').read_bytes()
+          assert len(b)==43698688 and hashlib.sha256(b).hexdigest()==m['sha256']
+          print('LIVE: version 0.9.1 and 43,698,688-byte EXE verified at the exact app URL')
+          PY

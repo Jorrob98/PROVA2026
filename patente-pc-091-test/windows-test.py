@@ -175,9 +175,11 @@ try:
         mark('actual_edge_settings_dialog_and_background_controls')
         # A public, downloaded test portrait is loaded from a local file; offline inference.
         page.locator('#pspi-photo-file').set_input_files(str(workspace/'portrait.jpg'))
-        page.wait_for_function("document.querySelector('#pspi-photo-status').textContent.includes('Ritaglio proposto') || document.querySelector('#pspi-photo-status').textContent.includes('Volto non rilevato') || document.querySelector('#pspi-photo-status').textContent.includes('Volto non trovato')",timeout=30000)
+        from playwright.sync_api import expect
+        expect(page.locator('#pspi-photo-status')).to_have_text(re.compile('Ritaglio proposto|Volto non rilevato|Volto non trovato'),timeout=30000)
         page.locator('#pspi-clean').click()
-        page.wait_for_function("!document.querySelector('#pspi-clean').disabled && /Sfondo AI rimosso|pulizia conservativa proposta|Rimozione non riuscita/.test(document.querySelector('#pspi-photo-status').textContent)",timeout=120000)
+        expect(page.locator('#pspi-photo-status')).to_have_text(re.compile('Sfondo AI rimosso|pulizia conservativa proposta|Rimozione non riuscita'),timeout=120000)
+        expect(page.locator('#pspi-clean')).to_be_enabled(timeout=10000)
         result=page.locator('#pspi-photo-status').inner_text()
         mark('photo_editor_result',result)
         # A failed face gate may legitimately reject this portrait. Validate model initialization

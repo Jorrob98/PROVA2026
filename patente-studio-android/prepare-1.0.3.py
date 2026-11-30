@@ -498,3 +498,69 @@ edit(p,[
 edit(root/'app/build.gradle',[("versionCode 7; versionName '1.0.6'","versionCode 8; versionName '1.0.7'")])
 edit(java/'TabletUpdates.java',[('return "1.0.6";','return "1.0.7";')])
 print("Tablet-only stylus adapter prepared")
+
+
+# Tablet-only stable single-host pairing and visible update controls; no Windows changes.
+p=java/'MainActivity.java'
+s=p.read_text(encoding='utf-8')
+def once108(old,new):
+ global s
+ assert s.count(old)==1,old
+ s=s.replace(old,new,1)
+once108('private Pc active; private int generation=0; private boolean verified=false;', 'private Pc active; private int generation=0; private boolean verified=false; private boolean connecting=false, retryPending=false, initialPageLoaded=false;')
+once108('loadSaved(); cleanCaptureCache();showHome();new Handler(Looper.getMainLooper()).postDelayed(()->{if(!isFinishing()&&active==null)updates.check(true,()->active==null&&!isFinishing());},1200);','loadSaved(); cleanCaptureCache();Pc last=preferredPc();if(last!=null)connect(last);else showHome();new Handler(Looper.getMainLooper()).postDelayed(()->{if(foreground&&!isFinishing()&&active==null)updates.check(true,()->foreground&&active==null&&!isFinishing());},1200);')
+once108('if(active!=null){Button change=new Button(this);change.setText("Cambia PC");styleButton(change,false);change.setOnClickListener(v->confirmHome());bar.addView(change);}', 'if(active!=null){Button update=secondary("Aggiornamenti · v"+updates.version(),this::requestUpdate);update.setContentDescription("Controlla aggiornamenti, versione "+updates.version());bar.addView(update);Button settings=secondary("⋯",this::toolsMenu);settings.setContentDescription("Strumenti");bar.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(48)));}')
+once108('private void confirmHome(){new AlertDialog.Builder(this).setTitle("Cambiare postazione?").setMessage("Le acquisizioni non ancora inviate possono andare perse.").setNegativeButton("Annulla",null).setPositiveButton("Cambia PC",(d,w)->showHome()).show();}', '''private Pc preferredPc(){
+  String host=prefs.getString("preferred-host","");
+  if(host.isEmpty()&&saved.length()==1)host=saved.keys().next();
+  JSONObject o=saved.optJSONObject(host);
+  if(o==null)return null;
+  String pin=o.optString("pin"),token=o.optString("token");
+  if(!lanHost(host)||pin.length()!=64||token.length()<20)return null;
+  return new Pc(host,pin,token,o.optString("keyPin"));
+ }
+ private void rememberPc(Pc pc){if(saved.optJSONObject(pc.host)!=null)prefs.edit().putString("preferred-host",pc.host).apply();}
+ private void requestUpdate(){
+  if(!foreground||isFinishing())return;
+  if(active==null){updates.check(false,()->foreground&&!isFinishing());return;}
+  new AlertDialog.Builder(this).setTitle("Aggiornamenti · v"+updates.version()).setMessage("Termina e invia eventuali pratiche aperte prima di installare un aggiornamento. Il collegamento verrà ripristinato automaticamente.").setNegativeButton("Annulla",null).setPositiveButton("Controlla",(d,w)->updates.check(false,()->foreground&&!isFinishing())).show();
+ }
+ private void confirmHome(){new AlertDialog.Builder(this).setTitle("Gestione collegamento").setMessage("Usa questa funzione solo per una nuova associazione. Le acquisizioni non inviate potrebbero andare perse.").setNegativeButton("Annulla",null).setPositiveButton("Gestisci",(d,w)->showHome()).show();}''')
+once108('private void toolsMenu(){new AlertDialog.Builder(this).setTitle("Strumenti").setItems(new String[]{"Diagnostica","Modalità tablet dedicato","Controlla aggiornamenti"},(d,i)->{if(i==0)diagnostics();else if(i==1)toggleDedicated();else updates.check(false,()->active==null&&!isFinishing());}).setNegativeButton("Chiudi",null).show();}', '''private void toolsMenu(){String[] items=active==null?new String[]{"Diagnostica","Modalità tablet dedicato","Controlla aggiornamenti"}:new String[]{"Diagnostica","Modalità tablet dedicato","Controlla aggiornamenti","Gestione collegamento"};new AlertDialog.Builder(this).setTitle("Strumenti · v"+updates.version()).setItems(items,(d,i)->{if(i==0)diagnostics();else if(i==1)toggleDedicated();else if(i==2)requestUpdate();else confirmHome();}).setNegativeButton("Chiudi",null).show();}''')
+once108('private void showHome(){stopMonitor();indicators.clear();generation++;verified=false;stopWeb();active=null;shell();drawHome();}', 'private void showHome(){stopMonitor();indicators.clear();generation++;verified=false;connecting=false;retryPending=false;stopWeb();active=null;shell();drawHome();}')
+once108('saved.remove(pc.host);persist();showHome();','saved.remove(pc.host);if(pc.host.equals(prefs.getString("preferred-host","")))prefs.edit().remove("preferred-host").apply();persist();showHome();')
+once108('stopMonitor();int seq=++generation;stopWeb();verified=false;active=pc;shell();','stopMonitor();int seq=++generation;connecting=true;retryPending=false;initialPageLoaded=false;stopWeb();verified=false;active=pc;shell();')
+once108('active=ready;try{saveVerifiedPc(ready);}catch(Exception ignored){}verified=true;', 'active=ready;connecting=false;retryPending=false;try{saveVerifiedPc(ready);rememberPc(ready);}catch(Exception ignored){}verified=true;')
+a=s.index('status.setText("Collegamento non riuscito.')
+b=s.index('}});}}).start();}',a)
+s=s[:a]+'''connecting=false;
+ boolean temporary=temporaryNetworkFailure(e);
+ retryPending=temporary;
+ status.setText(temporary?"PC temporaneamente non disponibile. Riconnessione automatica in corso…":"Collegamento da verificare. Apri Strumenti → Gestione collegamento se occorre un nuovo QR.");
+ body.addView(button("Riprova ora",()->connect(pc)));
+ if(temporary)scheduleReconnect(pc,seq,attempt);
+ '''+s[b+1:]
+once108('private boolean sameOrigin(String raw,Pc pc)', '''private void scheduleReconnect(Pc pc,int seq,int attempt){
+  if(!foreground||isFinishing()||!retryPending)return;
+  int wait=5000*(1<<Math.min(3,attempt));
+  monitor.postDelayed(()->{if(foreground&&!isFinishing()&&seq==generation&&active==pc&&!verified&&!connecting&&retryPending)connect(pc,Math.min(3,attempt+1));},wait);
+ }
+ private boolean sameOrigin(String raw,Pc pc)''')
+once108('w.destroy();showHome();Toast.makeText(MainActivity.this,"Sessione chiusa: ricollega il PC.",Toast.LENGTH_LONG).show();','w.destroy();connect(pc);Toast.makeText(MainActivity.this,"Ripristino della sessione in corso.",Toast.LENGTH_LONG).show();')
+once108('if(verified&&active==pc&&web==w&&sameOrigin(url,pc))applyCaptureStyle(w);','if(verified&&active==pc&&web==w&&sameOrigin(url,pc)&&!failureDialog){initialPageLoaded=true;applyCaptureStyle(w);}')
+once108('if(web!=w||active!=pc||failureDialog||isFinishing())return;failureDialog=true;', 'if(web!=w||active!=pc||failureDialog||isFinishing())return;failureDialog=true;if(!initialPageLoaded&&foreground){verified=false;retryPending=true;failureDialog=false;scheduleReconnect(pc,generation,0);return;}')
+once108('@Override public void onBackPressed(){if(active!=null)confirmHome();else super.onBackPressed();}', '@Override public void onBackPressed(){if(active!=null)moveTaskToBack(true);else super.onBackPressed();}')
+once108('foreground=true;if(updates!=null)updates.resume();startMonitor();','foreground=true;if(updates!=null)updates.resume();if(active!=null&&!verified&&!connecting&&retryPending)scheduleReconnect(active,generation,0);startMonitor();')
+once108('w.evaluateJavascript(penAsset("signature.js"),null);','w.evaluateJavascript(penAsset("signature.js"),null);\n   w.evaluateJavascript(penAsset("photo-background.js"),null);')
+once108('PatenteStudioAndroid/1.0.3','PatenteStudioAndroid/1.0.8')
+p.write_text(s,encoding='utf-8')
+edit(java/'TabletUpdates.java',[
+ ('return "1.0.7";','return "1.0.8";'),
+ ('get("android-update.json")','get("android-update.json?ts="+System.currentTimeMillis())'),
+ ('c.setRequestProperty("Cache-Control","no-cache");','c.setRequestProperty("Cache-Control","no-cache, no-store, max-age=0");c.setRequestProperty("Pragma","no-cache");'),
+ ('if(busy||closed)return;busy=true;if(!silent)','if(closed)return;if(busy){if(!silent)message("Aggiornamenti","Un controllo o download è già in corso.");return;}busy=true;if(!silent)')
+])
+edit(root/'app/build.gradle',[("versionCode 8; versionName '1.0.7'","versionCode 9; versionName '1.0.8'")])
+
+(assets/'photo-background.js').write_text("(()=>{\n'use strict';\nif(window.top!==window||!document.getElementById('photoEditor'))return;\nconst engine=window.PSLocalPhoto;\nif(!engine||engine.psTablet108||typeof engine.segmenter!=='function'||typeof engine.advanced!=='function')return;\nconst base=engine.advanced.bind(engine);\nconst clamp=(v,a,b)=>Math.max(a,Math.min(b,v));\nconst smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};\nfunction improved(src,result){\n const w=src.width,h=src.height,N=w*h;\n if(!w||!h||N>2000000||!result.confidenceMasks||result.confidenceMasks.length!==6)throw Error('Maschera AI non valida.');\n const maps=result.confidenceMasks.map(m=>({w:m.width,h:m.height,d:new Float32Array(m.getAsFloat32Array())}));\n if(maps.some(m=>!m.w||!m.h||m.d.length!==m.w*m.h))throw Error('Maschera AI incompleta.');\n function interp(m,x,y){\n  const px=clamp((x+.5)*m.w/w-.5,0,m.w-1),py=clamp((y+.5)*m.h/h-.5,0,m.h-1);\n  const x0=Math.floor(px),y0=Math.floor(py),x1=Math.min(x0+1,m.w-1),y1=Math.min(y0+1,m.h-1),tx=px-x0,ty=py-y0;\n  return (m.d[y0*m.w+x0]*(1-tx)+m.d[y0*m.w+x1]*tx)*(1-ty)+(m.d[y1*m.w+x0]*(1-tx)+m.d[y1*m.w+x1]*tx)*ty;\n }\n const c=document.createElement('canvas');c.width=w;c.height=h;\n const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(src,0,0);\n const im=ctx.getImageData(0,0,w,h),d=im.data;\n const risk=document.createElement('canvas');risk.width=w;risk.height=h;\n const rc=risk.getContext('2d'),ri=rc.createImageData(w,h);\n const strength=new Float32Array(N),protect=new Uint8Array(N);\n let faceN=0,personN=0,removed=0,uncertain=0,weakHair=0;\n for(let y=0;y<h;y++)for(let x=0;x<w;x++){\n  const i=y*w+x,bg=interp(maps[0],x,y),hair=interp(maps[1],x,y),skin=interp(maps[2],x,y),face=interp(maps[3],x,y),cloth=interp(maps[4],x,y),other=interp(maps[5],x,y);\n  if(![bg,hair,skin,face,cloth,other].every(Number.isFinite))throw Error('Confidenza AI non valida.');\n  if(face>.5)faceN++;\n  if(Math.max(hair,skin,face,cloth,other)>.35)personN++;\n  // Do not brighten subject pixels, including light jackets and collars.\n  if(hair>=.12||skin>=.16||face>=.10||cloth>=.16||other>=.22){protect[i]=1;continue;}\n  strength[i]=smooth((bg-.72)/.21);\n  if(hair>.06)strength[i]*=1-smooth((hair-.06)/.06);\n  if(cloth>.08)strength[i]*=1-smooth((cloth-.08)/.08);\n }\n if(faceN/N<.005||personN/N<.04)throw Error('Persona non rilevata con sufficiente affidabilità.');\n for(let y=0;y<h;y++)for(let x=0;x<w;x++){\n  const i=y*w+x,k=i*4;\n  if(protect[i])continue;\n  let a=strength[i];\n  // Feather only toward confidently classified background. Never touch protected pixels.\n  const neighbor=Math.min(a,x?strength[i-1]:a,x<w-1?strength[i+1]:a,y?strength[i-w]:a,y<h-1?strength[i+w]:a);\n  if(a<.999||neighbor<.5)a=Math.min(a,(a*3+neighbor)/4);\n  removed+=a;\n  if(a>.02&&a<.98){uncertain++;ri.data[k]=243;ri.data[k+1]=160;ri.data[k+2]=48;ri.data[k+3]=180;}\n  for(let j=0;j<3;j++)d[k+j]=Math.round(d[k+j]*(1-a)+255*a);\n }\n if(removed/N<.018||removed/N>.85)throw Error('Separazione non affidabile: conserva la fotografia originale.');\n ctx.putImageData(im,0,0);rc.putImageData(ri,0,0);\n return {canvas:c,risk,ratio:uncertain/N,removed:removed/N,weakHair,engine:'ai'};\n}\nengine.advanced=async function(src,face,profile,onStatus=()=>{}){\n if(!src||!face)throw Error('Verifica prima che il volto sia rilevato e il ritaglio corretto.');\n let model;\n try{onStatus('Caricamento AI locale…');model=await engine.segmenter();}\n catch(e){onStatus('AI non disponibile: pulizia prudente.');return base(src,face,'gentle',onStatus);}\n onStatus('Sfondo bianco: protezione di capelli, viso e vestiti…');\n const r=model.segment(src);\n try{return improved(src,r);}finally{r.close?.();}\n};\nengine.psTablet108=true;\nconst clean=document.getElementById('tabletClean'),original=document.getElementById('tabletOriginal');\nif(clean)clean.textContent='Rimuovi sfondo';\nif(original)original.textContent='Usa originale';\n})();",encoding='utf-8')
+print("Tablet 1.0.8 pairing, updates and local background adapter prepared")

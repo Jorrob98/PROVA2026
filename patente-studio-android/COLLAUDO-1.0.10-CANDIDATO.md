@@ -1,0 +1,15 @@
+# Tablet 1.0.10 — collaudo candidato, 30 novembre 2026
+Nessun intervento Windows e nessun cambio al canale pubblico Android (1.0.9).
+Commit iniziale 1e2a68cff98882153bc8f08f036bd4fbc179e7d2: build 46455647086 riuscita, kit recuperato, APK unsigned SHA256 795092b0e29663ce57c3e527fbb3dcbc319a8cbabc7e13ec8e5c779b1b9f7c7a. Rifinitura guardia 068d6bc3ecfe4309b4866dd731d0ba05dcd83b73, build 46456157783 avviata.
+## Modifiche
+- Monitor connessione: dopo almeno due fallimenti e con intervallo minimo tra discovery, tenta ricerca del PC con il pin della chiave pubblica TLS già autenticata e sessione capture autorizzata. Passaggio automatico solo in schermata cliente vuota, senza acquisizioni, coda o invii; blocco DOM breve e rifiuto callback tardivo. Non inviare dati a nuovi PC senza autenticazione. Non ricaricare una pratica aperta.
+- Protezione anche per richiesta aggiornamento, ricarica manuale e gestione collegamento. Il controllo si basa sul DOM delle versioni PC compatibili, non su accesso diretto allo stato interno dell'app web. La coda legacy resta legata alla sua origine; NON è implementato il trasferimento della coda quando l'IP cambia durante una pratica. Non garantisce recupero dopo arresto del processo o cambi IP con acquisizioni pendenti. Per risolverlo serve coda cifrata indipendente dall'origine con idempotenza e ricevute verificabili.
+- Diagnostica AI: solo durata (ms) ed esito ai/fallback/error tramite WebMessageListener limitato all'origine già autorizzata, nessun dato cliente. Contatori in memoria della sessione; prima elaborazione AI e media delle successive. Non è benchmark hardware né tempo totale di acquisizione.
+## Test locali effettuati
+- Diff del kit iniziale rispetto 1.0.9: solo MainActivity, TabletUpdates (versione), build.gradle (versione), photo-background.js e nuovo recovery-guard.js. CSS, firma, vault originali invariati.
+- Node: sintassi JS superata; 19 test logici della guardia aggiornata (DOM simulato), 2 test di durata/esito su fallback ed errore. Verifiche non end-to-end.
+- Tentativo foto reali: campioni astronaut e Grace Hopper. Chromium blocca navigazione HTTPS di prova ERR_BLOCKED_BY_ADMINISTRATOR. Caricamento alternativo in memoria degli asset MediaPipe riuscito, ma inferenza bloccata dal contesto grafico (activeTexture undefined); nessun risultato fotografico valido. Velocità reale su tablet non misurata.
+## Multi-PC
+Contratto PC 0.9.4 v3 consultato (PatenteStudio-Protocollo-Rete-v3.md): sperimentale, base /api/rete/v1/, test_only:true. Mancano discovery autenticato/CA d'agenzia e export legacy, quindi NON attivare sui tablet operativi. Futuro client deve conservare office_id/device_id/device_secret, revision/operation_id e digest dei JPEG prima dell'invio, cancellare coda solo su ricevuta coerente, rispettare 401/409/503, e non inviare segreti ad altri gateway senza verifica TLS.
+## Gate di rilascio
+Verificare build finale, sicurezza della coda al cambio IP durante pratica e riavvio reale, qualità foto su tablet fisico e supporto WebView. Non pubblicare prima di questi controlli. Nessun aggiornamento APK sul feed pubblico in questa fase.

@@ -438,3 +438,34 @@ html.ps-native-compact #captureScreen .icao-spec-row{padding:5px 8px!important;m
 # Fit cards based on usable viewport, accounting for page controls and system bars.
 edit(java/'MainActivity.java',[('int columns=w>=850?3:w>=480?2:1,rows=h>=780?3:h>=540?2:1;', 'int columns=w>=850?3:w>=480?2:1,rows=h>=780?3:h>=620?2:1;')])
 print("Compact layout refinements prepared")
+
+
+# Final graphical corrections for compact screens. No changes to acquisition code.
+p=root/'app/src/main/assets/tablet-capture.css'
+with p.open('a',encoding='utf-8') as f:
+ f.write('''
+/* Final touch and compact-height corrections, tablet only. */
+html.ps-native-compact #captureScreen .signature-frame{height:clamp(125px,calc(100dvh - 340px),480px)!important}
+html.ps-native-compact #captureScreen .signature-frame canvas{touch-action:none}
+html.ps-native-compact #captureScreen .editor-controls input[type=range]{height:24px!important;min-height:24px!important;margin:1px 0!important}
+@media (min-width:700px) and (max-height:540px){
+ html.ps-native-compact #captureScreen .capture-step[data-page="1"]:has(#photoEditor:not(.hidden)) .step-heading p{display:none!important}
+ html.ps-native-compact #captureScreen .capture-step[data-page="1"]:has(#photoEditor:not(.hidden)) .step-heading h2{font-size:18px!important;margin:0!important}
+ html.ps-native-compact #captureScreen .capture-step[data-page="1"]:has(#photoEditor:not(.hidden)) .photo-editor{grid-template-columns:minmax(0,.78fr) minmax(0,1.08fr) minmax(0,1.14fr)!important;gap:3px 6px!important}
+ html.ps-native-compact #captureScreen .photo-editor .editor-controls{gap:2px 6px!important}
+ html.ps-native-compact #captureScreen .photo-editor .control-group label{font-size:11px!important;line-height:1.05!important}
+ html.ps-native-compact #captureScreen .photo-editor .icao-confirm small,html.ps-native-compact #captureScreen .editor-hint{font-size:10px!important;line-height:1.12!important}
+ html.ps-native-compact #captureScreen .photo-editor .icao-confirm{padding:3px!important;gap:3px!important}
+ html.ps-native-compact #captureScreen .photo-editor .icao-spec-row{padding:3px!important;font-size:11px!important}
+ html.ps-native-compact #captureScreen .photo-editor .quality-warnings:not(:empty){padding:3px!important;line-height:1.1!important}
+ html.ps-native-compact #captureScreen .photo-editor .editor-hint{grid-column:2/4;grid-row:5}
+ html.ps-native-compact #captureScreen .photo-editor #tabletCompare:not(.hidden){grid-column:1;grid-row:3/6}
+ html.ps-native-compact #captureScreen .photo-editor:has(#tabletCompare:not(.hidden)) .photo-preview-wrap canvas{height:85px!important}
+ html.ps-native-compact #captureScreen .photo-editor #tabletCompare canvas{max-height:52px!important}
+ html.ps-native-compact #captureScreen .capture-step[data-page="1"]:has(#photoEditor:not(.hidden)) .step-footer{position:static!important;padding:0!important}
+}
+@media (min-width:700px) and (max-height:540px){html.ps-native-compact #captureScreen .signature-frame{height:clamp(125px,calc(100dvh - 310px),480px)!important}}
+''')
+edit(root/'app/build.gradle',[("versionCode 6; versionName '1.0.5'","versionCode 7; versionName '1.0.6'")])
+edit(java/'TabletUpdates.java',[('return "1.0.5";','return "1.0.6";')])
+print("Final compact graphical corrections prepared")

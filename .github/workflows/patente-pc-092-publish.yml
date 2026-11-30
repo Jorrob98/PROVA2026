@@ -1,0 +1,106 @@
+name: Publish verified Patente Studio PC 0.9.2
+on:
+  push:
+    branches: [patente-pc-092-diagnostics]
+    paths: ['.github/workflows/patente-pc-092-publish.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: patente-ai-recovery-reference
+          path: recovery
+          run-id: 46135177491
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: patente-pc-092-windows-report
+          path: windows-report
+          run-id: 46425530994
+          github-token: ${{ github.token }}
+      - name: Require successful Windows integration for the exact binary and verify release signature
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/Jorrob98/PROVA2026/actions/runs/46425530994 > /tmp/ps-run.json
+          python -m pip install cryptography==44.0.2
+          python - <<'PY'
+          import base64,hashlib,json,pathlib,zlib
+          from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+          r=json.loads(pathlib.Path('/tmp/ps-run.json').read_text())
+          assert r['conclusion']=='success' and r['head_sha']=='e0f778aa8491b01d09d10fdc0aac91b211a1748c'
+          report=json.loads(pathlib.Path('windows-report/windows-update-report.json').read_text())
+          stage=pathlib.Path('patente-pc-092-test')
+          meta=json.loads((stage/'skeleton.json').read_text())
+          expected='cfd2b2443503b0230d0f48ac3fb7a63c4232db5ec6f920c6c43bddd5d438f679'
+          checks=['original_091_config_archive_qr_and_capture','original_091_sees_signed_092','original_091_installer_requested','actual_windows_update_and_edge_window','configuration_archive_files_and_tablet_pin_preserved','android_102_tls_pin_san_capture_claim_retry_and_access_control','capture_after_update','folder_open_success','diagnostics_hidden_and_advanced_both_themes','actual_edge_settings_dialog_and_background_controls','offline_ai_model_initialized','photo_editor_ai_success','manual_background_control_and_no_external_requests','rollback_executable_preserved','no_duplicate_update']
+          assert report['passed'] is True and report['candidate_sha256']==expected and report['candidate_size']==43701248
+          assert all(report['checks'][k] is True for k in checks)
+          data=bytearray(zlib.decompress(base64.b64decode(''.join(f.read_text().strip() for f in sorted(stage.glob('part-*.b64'))),validate=True)))
+          for x in meta['ops']:
+              b=(pathlib.Path('recovery')/x['path']).read_bytes()
+              assert len(b)==x['size'] and hashlib.sha256(b).hexdigest()==x['sha256']
+              assert not any(data[x['offset']:x['offset']+x['size']])
+              data[x['offset']:x['offset']+x['size']]=b
+          assert len(data)==43701248 and data[:2]==b'MZ' and hashlib.sha256(data).hexdigest()==expected==meta['sha256']
+          m={
+            'version':'0.9.2',
+            'file':'PatenteStudio-Originale-LAN-0.9.2-Windows.exe',
+            'sha256':expected,
+            'notes':'Diagnostica nascosta in modalita essenziale, accessibile in modalita avanzata. Grafica e motore fotografico invariati.',
+            'url':'https://raw.githubusercontent.com/Jorrob98/PROVA2026/main/patente-studio-updates/PatenteStudio-Originale-LAN-0.9.2-Windows.exe',
+            'signature':'+zJ5Nrf9Fw2/1o4yqGKPrFQEHcoRfjF6mo4uQ1GN4yP3CSDc9J2jmsB+uOxdXGV/NlwOKFgsVhk0p5OlYTOtDA=='
+          }
+          pub=Ed25519PublicKey.from_public_bytes(base64.b64decode('YJzYAbK9Du0eXUUFvFxNzbDfsjO0FnXtQldOLPCUhHg='))
+          msg=('\n'.join(m[k] for k in ['version','file','sha256','url','notes'])+'\n').encode()
+          pub.verify(base64.b64decode(m['signature']),msg)
+          root=pathlib.Path('/tmp/ps-release-092');root.mkdir()
+          (root/m['file']).write_bytes(data)
+          (root/'update.json').write_text(json.dumps(m,indent=2)+'\n')
+          print('Exact tested Windows 0.9.2; signature and payload verified; Android HTTPS protocol verified, physical device not asserted.')
+          PY
+      - name: Atomically publish verified executable and index on main
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git checkout --detach origin/main
+          python - <<'PY'
+          import pathlib,json,hashlib
+          p=pathlib.Path('patente-studio-updates')
+          m=json.loads((p/'update.json').read_text())
+          assert m['version']=='0.9.1' and m['sha256']=='c7884056a0261888fb1c01271034e04da6ba7032caf3c52819cb96ceaf3cdda0'
+          assert hashlib.sha256((p/m['file']).read_bytes()).hexdigest()==m['sha256']
+          assert not (p/'PatenteStudio-Originale-LAN-0.9.2-Windows.exe').exists()
+          PY
+          cp /tmp/ps-release-092/* patente-studio-updates/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add patente-studio-updates/PatenteStudio-Originale-LAN-0.9.2-Windows.exe patente-studio-updates/update.json
+          git commit -m "Publish signed Patente Studio PC 0.9.2 after Windows upgrade verification"
+          git push origin HEAD:main
+          git rev-parse HEAD
+      - name: Verify executable and index on remote main
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git show origin/main:patente-studio-updates/update.json >/tmp/ps-live-update.json
+          git show origin/main:patente-studio-updates/PatenteStudio-Originale-LAN-0.9.2-Windows.exe >/tmp/ps-live.exe
+          python - <<'PY'
+          import pathlib,hashlib,json
+          m=json.loads(pathlib.Path('/tmp/ps-live-update.json').read_text())
+          assert m['version']=='0.9.2' and m==json.loads(pathlib.Path('/tmp/ps-release-092/update.json').read_text())
+          assert hashlib.sha256(pathlib.Path('/tmp/ps-live.exe').read_bytes()).hexdigest()==m['sha256']
+          print('Official main channel now verified: 0.9.2')
+          PY

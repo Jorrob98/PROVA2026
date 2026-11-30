@@ -651,3 +651,105 @@ s=s.replace('weakHair,engine:', 'weakHair:weakHair/N,engine:')
 p.write_text(s,encoding='utf-8')
 edit(root/'app/build.gradle',[("versionCode 9; versionName '1.0.8'","versionCode 10; versionName '1.0.9'")])
 print("Tablet 1.0.9 prepared")
+
+
+# Tablet 1.0.10 candidate: authenticated live IP rediscovery, conservative capture guard,
+# local AI timings, no Windows or signature changes.
+p=java/'MainActivity.java'
+s=p.read_text(encoding='utf-8')
+def once110(old,new):
+ global s
+ assert s.count(old)==1,old
+ s=s.replace(old,new,1)
+once110('private boolean linkProbe=false; private int linkHealth=0; private long lastUpdatePoll=0;', '''private boolean linkProbe=false; private int linkHealth=0; private long lastUpdatePoll=0;
+ private int failedProbes=0;private long lastDiscovery=0;
+ private int aiRuns=0,aiOk=0;private long aiLast=0,aiCold=0,aiWarmSum=0;private int aiWarmCount=0;private String aiOutcome="Non misurata";
+ private boolean idleGuardBusy=false;''')
+once110('linkHealth==3?"● Verifica QR":"● Verifica"','linkHealth==3?"● Verifica QR":linkHealth==4?"● IP cambiato":"● Verifica"')
+once110('linkHealth==3?0xffffd18a:Color.WHITE','(linkHealth==3||linkHealth==4)?0xffffd18a:Color.WHITE')
+a=s.index('   int health;try{preflight(pc,3500);health=1;}')
+b=s.index('\n  });}',a)
+s=s[:a]+'''   int health;Pc moved=null;try{preflight(pc,3500);health=1;}catch(Exception e){
+    health=temporaryNetworkFailure(e)?2:3;
+    // Discovery is bounded and authenticates the existing TLS public key and role.
+    if(pc.keyPin.matches("[a-f0-9]{64}")&&failedProbes>=1&&SystemClock.elapsedRealtime()-lastDiscovery>=60000){
+     lastDiscovery=SystemClock.elapsedRealtime();
+     try{Pc candidate=resolvePc(pc);if(!candidate.host.equals(pc.host)&&equalPin(candidate.keyPin,pc.keyPin))moved=candidate;else if(candidate.host.equals(pc.host))health=1;}catch(Exception ignored){}
+    }
+   }
+   final int result=health;final Pc next=moved;runOnUiThread(()->{
+    linkProbe=false;if(seq!=generation||active!=pc||!foreground||isFinishing())return;
+    int prior=linkHealth;failedProbes=result==1?0:Math.min(10,failedProbes+1);
+    setLink(next!=null?4:result);
+    if(next!=null){tryIdleMigration(pc,next,seq);}
+    else if((prior==2||prior==4)&&result==1&&web!=null&&initialPageLoaded){web.evaluateJavascript("window.dispatchEvent(new Event('online'))",null);}
+   });'''+s[b:]
+once110('private void stopMonitor(){monitor.removeCallbacks(refreshTask);refreshId++;}', '''private void tryIdleMigration(Pc old,Pc next,int seq){
+  if(idleGuardBusy||web==null||!initialPageLoaded||pendingCamera!=null||chooser!=null)return;
+  JSONObject collision=saved.optJSONObject(next.host);if(collision!=null&&!old.token.equals(collision.optString("token")))return;
+  WebView view=web;idleGuardBusy=true;
+  view.evaluateJavascript("typeof window.psTabletIdle110==='function'&&window.psTabletIdle110(true)",answer->{
+   idleGuardBusy=false;
+   if(!"true".equals(answer)||seq!=generation||active!=old||web!=view||!foreground||isFinishing()||chooser!=null||pendingCamera!=null)return;
+   // Same pairing and public key: only switch from an explicitly empty capture screen.
+   generation++;stopWeb();active=next;connecting=false;retryPending=false;initialPageLoaded=false;failedProbes=0;
+   try{saveVerifiedPc(next);rememberPc(next);}catch(Exception ignored){}
+   verified=true;setLink(1);shell();openWeb(next);
+   Toast.makeText(this,"PC ritrovato al nuovo indirizzo. Collegamento ripristinato.",Toast.LENGTH_LONG).show();
+  });
+ }
+ private void ifCaptureIdle(Runnable action){
+  if(active==null||(web==null&&!connecting)){action.run();return;}
+  if(web==null||!initialPageLoaded||pendingCamera!=null||chooser!=null){
+   Toast.makeText(this,"Attendi il completamento della connessione o dell’acquisizione.",Toast.LENGTH_LONG).show();return;
+  }
+  WebView view=web;int seq=generation;
+  view.evaluateJavascript("typeof window.psTabletIdle110==='function'&&window.psTabletIdle110(false)",answer->{
+   if(seq!=generation||web!=view||!foreground||isFinishing())return;
+   if("true".equals(answer))action.run();else new AlertDialog.Builder(this).setTitle("Pratica da proteggere").setMessage("Termina la pratica e attendi che la coda sia vuota. Poi torna alla schermata del nuovo cliente. Non verranno ricaricate foto o firme in corso.").setPositiveButton("OK",null).show();
+  });
+ }
+ private void stopMonitor(){monitor.removeCallbacks(refreshTask);refreshId++;}''')
+once110('private int failedProbes=0;private long lastDiscovery=0;', 'private volatile int failedProbes=0;private volatile long lastDiscovery=0;')
+once110('SystemClock.elapsedRealtime()-lastDiscovery>=60000','(lastDiscovery==0||SystemClock.elapsedRealtime()-lastDiscovery>=60000)')
+once110('retryPending=false;initialPageLoaded=false;stopWeb();verified=false;active=pc;setLink(0);','retryPending=false;initialPageLoaded=false;failedProbes=0;lastDiscovery=0;stopWeb();verified=false;active=pc;setLink(0);')
+once110('private void requestUpdate(){','private void requestUpdate(){ifCaptureIdle(this::requestUpdateIdle);}\n private void requestUpdateIdle(){')
+once110('.setPositiveButton("Gestisci",(d,w)->showHome()).show();}', '.setPositiveButton("Gestisci",(d,w)->ifCaptureIdle(this::showHome)).show();}')
+once110('.setPositiveButton("Ricarica",(a,b)->connect(pc)).show();','.setPositiveButton("Ricarica",(a,b)->ifCaptureIdle(()->connect(pc))).show();')
+once110('new WebView(this);bindDraftVault(web,pc);installPenStart(web,pc);','new WebView(this);bindDraftVault(web,pc);bindAiMetrics(web,pc);installPenStart(web,pc);')
+once110('private void installPenStart(WebView view,Pc pc){','''private void bindAiMetrics(WebView view,Pc pc){
+  if(!androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.WEB_MESSAGE_LISTENER))return;
+  androidx.webkit.WebViewCompat.addWebMessageListener(view,"PatenteAiMetrics",Collections.singleton(pc.origin()),(sender,message,origin,mainFrame,reply)->{
+   if(!mainFrame||sender!=web||active!=pc||!verified||!sameOrigin(origin.toString(),pc)||isFinishing())return;
+   String raw=message.getData();if(raw==null||raw.length()>180)return;
+   try{JSONObject j=new JSONObject(raw);long ms=j.getLong("ms");String outcome=j.getString("outcome");
+    if(ms<0||ms>600000||!Arrays.asList("ai","fallback","error").contains(outcome))return;
+    aiLast=ms;aiRuns++;aiOutcome=outcome;
+    if("ai".equals(outcome)){aiOk++;if(aiOk==1)aiCold=ms;else{aiWarmSum+=ms;aiWarmCount++;}}
+   }catch(Exception ignored){}
+  });
+ }
+ private String aiReport(){return aiRuns==0?"AI: nessuna misurazione in questa sessione.":"AI: "+aiRuns+" elaborazioni; ultimo tentativo "+aiLast+" ms ("+aiOutcome+")."+(aiOk>0?"\\nPrima elaborazione AI: "+aiCold+" ms.":"")+(aiWarmCount>0?"\\nMedia AI successive: "+(aiWarmSum/aiWarmCount)+" ms ("+aiWarmCount+" prove).":"");}
+ private void installPenStart(WebView view,Pc pc){''')
+once110('+" MB\\nI controlli non registrano dati dei clienti."','+" MB\\n"+aiReport()+"\\nI controlli non registrano dati dei clienti."')
+once110('w.evaluateJavascript(penAsset("signature.js"),null);','w.evaluateJavascript(penAsset("signature.js"),null);\n   w.evaluateJavascript(penAsset("recovery-guard.js"),null);')
+once110('PatenteStudioAndroid/1.0.9','PatenteStudioAndroid/1.0.10')
+p.write_text(s,encoding='utf-8')
+# Report only numeric duration and enumerated outcome, never image or patient information.
+p=assets/'photo-background.js'
+s=p.read_text(encoding='utf-8')
+a=s.index('engine.advanced=async function(')
+s=s[:a]+s[a:].replace('engine.advanced=async function(','const runAdvanced=async function(',1)
+a=s.index('engine.psTablet108=true;')
+s=s[:a]+'''engine.advanced=async function(...args){
+ const start=performance.now();let outcome='error';
+ try{const r=await runAdvanced(...args);outcome=r&&r.engine==='ai'?'ai':'fallback';return r;}
+ finally{try{window.PatenteAiMetrics?.postMessage(JSON.stringify({ms:Math.round(performance.now()-start),outcome}));}catch(_){}}
+};
+'''+s[a:]
+p.write_text(s,encoding='utf-8')
+edit(java/'TabletUpdates.java',[('return "1.0.9";','return "1.0.10";')])
+edit(root/'app/build.gradle',[("versionCode 10; versionName '1.0.9'","versionCode 11; versionName '1.0.10'")])
+
+(assets/'recovery-guard.js').write_text("(()=>{\n'use strict';\nif(window.top!==window)return;\nwindow.psTabletIdle110=function(lock){\n const by=id=>document.getElementById(id);\n const hidden=e=>!!e&&e.classList.contains('hidden');\n const c=by('captureScreen'),p0=c&&c.querySelector('.capture-step[data-page=\"0\"]');\n const surname=by('surname'),first=by('firstName'),claim=by('psClaimCode'),claimButton=by('psClaimButton'),q=by('queuedCount'),qBanner=by('queuedBanner'),rec=by('captureRecovery'),recStatus=by('captureRecoveryStatus'),editor=by('photoEditor'),camera=by('cameraVideo'),send=by('sendJob');\n if(!c||hidden(c)||!p0||hidden(p0)||!surname||!first||!q||!qBanner||!rec||!recStatus||!editor||!camera||!send)return false;\n if(surname.value.trim()||first.value.trim()||(claim&&claim.value.trim())||(claimButton&&claimButton.disabled))return false;\n if(q.textContent.trim()!=='0'||!hidden(qBanner)||!hidden(editor)||camera.srcObject||by('icaoConfirm')?.checked)return false;\n const s=recStatus.textContent.trim();\n if(rec.checked?!s.startsWith('Recupero cifrato attivo'):!s.startsWith('Disattivato:'))return false;\n if(lock){document.body.inert=true;setTimeout(()=>{if(document.body)document.body.inert=false;},3000);}\n return true;\n};\n})();",encoding='utf-8')
+print("Tablet 1.0.10 conservative IP recovery and AI timings candidate prepared")

@@ -808,3 +808,20 @@ p.write_text(s,encoding='utf-8')
 edit(java/'TabletUpdates.java',[('return "1.0.10";','return "1.0.11";')])
 edit(root/'app/build.gradle',[("versionCode 11; versionName '1.0.10'","versionCode 12; versionName '1.0.11'")])
 print("Experimental native outbox candidate prepared")
+
+
+# Avoid repeated old-origin migration after successful transfer and DOM observer feedback.
+p=assets/'capture-outbox.js'
+s=p.read_text(encoding='utf-8')
+old=""" if(hadConsent){
+  if(!original||typeof original.create!=='function')throw Error('Recupero precedente non verificabile');"""
+new=""" const marker='ps-native-outbox-import-v1';
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),b=>b.toString(16).padStart(2,'0')).join('');
+ let migrated=false;try{migrated=localStorage.getItem(marker)===digest;}catch(_){}
+ if(hadConsent&&!migrated){
+  if(!original||typeof original.create!=='function')throw Error('Recupero precedente non verificabile');"""
+assert old in s
+s=s.replace(old,new,1)
+s=s.replace(" imported=true;"," try{localStorage.setItem(marker,digest);}catch(_){}\n imported=true;",1)
+s=s.replace("if(detail&&window.psNativeQueueReady)detail.textContent=","if(detail&&window.psNativeQueueReady&&detail.textContent!=='Coda Android cifrata; invio alla postazione autorizzata.')detail.textContent=")
+p.write_text(s,encoding='utf-8')

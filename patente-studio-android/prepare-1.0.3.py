@@ -564,3 +564,90 @@ edit(root/'app/build.gradle',[("versionCode 8; versionName '1.0.7'","versionCode
 
 (assets/'photo-background.js').write_text("(()=>{\n'use strict';\nif(window.top!==window||!document.getElementById('photoEditor'))return;\nconst engine=window.PSLocalPhoto;\nif(!engine||engine.psTablet108||typeof engine.segmenter!=='function'||typeof engine.advanced!=='function')return;\nconst base=engine.advanced.bind(engine);\nconst clamp=(v,a,b)=>Math.max(a,Math.min(b,v));\nconst smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};\nfunction improved(src,result){\n const w=src.width,h=src.height,N=w*h;\n if(!w||!h||N>2000000||!result.confidenceMasks||result.confidenceMasks.length!==6)throw Error('Maschera AI non valida.');\n const maps=result.confidenceMasks.map(m=>({w:m.width,h:m.height,d:new Float32Array(m.getAsFloat32Array())}));\n if(maps.some(m=>!m.w||!m.h||m.d.length!==m.w*m.h))throw Error('Maschera AI incompleta.');\n function interp(m,x,y){\n  const px=clamp((x+.5)*m.w/w-.5,0,m.w-1),py=clamp((y+.5)*m.h/h-.5,0,m.h-1);\n  const x0=Math.floor(px),y0=Math.floor(py),x1=Math.min(x0+1,m.w-1),y1=Math.min(y0+1,m.h-1),tx=px-x0,ty=py-y0;\n  return (m.d[y0*m.w+x0]*(1-tx)+m.d[y0*m.w+x1]*tx)*(1-ty)+(m.d[y1*m.w+x0]*(1-tx)+m.d[y1*m.w+x1]*tx)*ty;\n }\n const c=document.createElement('canvas');c.width=w;c.height=h;\n const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(src,0,0);\n const im=ctx.getImageData(0,0,w,h),d=im.data;\n const risk=document.createElement('canvas');risk.width=w;risk.height=h;\n const rc=risk.getContext('2d'),ri=rc.createImageData(w,h);\n const strength=new Float32Array(N),protect=new Uint8Array(N);\n let faceN=0,personN=0,removed=0,uncertain=0,weakHair=0;\n for(let y=0;y<h;y++)for(let x=0;x<w;x++){\n  const i=y*w+x,bg=interp(maps[0],x,y),hair=interp(maps[1],x,y),skin=interp(maps[2],x,y),face=interp(maps[3],x,y),cloth=interp(maps[4],x,y),other=interp(maps[5],x,y);\n  if(![bg,hair,skin,face,cloth,other].every(Number.isFinite))throw Error('Confidenza AI non valida.');\n  if(face>.5)faceN++;\n  if(Math.max(hair,skin,face,cloth,other)>.35)personN++;\n  // Do not brighten subject pixels, including light jackets and collars.\n  if(hair>=.12||skin>=.16||face>=.10||cloth>=.16||other>=.22){protect[i]=1;continue;}\n  strength[i]=smooth((bg-.72)/.21);\n  if(hair>.06)strength[i]*=1-smooth((hair-.06)/.06);\n  if(cloth>.08)strength[i]*=1-smooth((cloth-.08)/.08);\n }\n if(faceN/N<.005||personN/N<.04)throw Error('Persona non rilevata con sufficiente affidabilità.');\n for(let y=0;y<h;y++)for(let x=0;x<w;x++){\n  const i=y*w+x,k=i*4;\n  if(protect[i])continue;\n  let a=strength[i];\n  // Feather only toward confidently classified background. Never touch protected pixels.\n  const neighbor=Math.min(a,x?strength[i-1]:a,x<w-1?strength[i+1]:a,y?strength[i-w]:a,y<h-1?strength[i+w]:a);\n  if(a<.999||neighbor<.5)a=Math.min(a,(a*3+neighbor)/4);\n  removed+=a;\n  if(a>.02&&a<.98){uncertain++;ri.data[k]=243;ri.data[k+1]=160;ri.data[k+2]=48;ri.data[k+3]=180;}\n  for(let j=0;j<3;j++)d[k+j]=Math.round(d[k+j]*(1-a)+255*a);\n }\n if(removed/N<.018||removed/N>.85)throw Error('Separazione non affidabile: conserva la fotografia originale.');\n ctx.putImageData(im,0,0);rc.putImageData(ri,0,0);\n return {canvas:c,risk,ratio:uncertain/N,removed:removed/N,weakHair,engine:'ai'};\n}\nengine.advanced=async function(src,face,profile,onStatus=()=>{}){\n if(!src||!face)throw Error('Verifica prima che il volto sia rilevato e il ritaglio corretto.');\n let model;\n try{onStatus('Caricamento AI locale…');model=await engine.segmenter();}\n catch(e){onStatus('AI non disponibile: pulizia prudente.');return base(src,face,'gentle',onStatus);}\n onStatus('Sfondo bianco: protezione di capelli, viso e vestiti…');\n const r=model.segment(src);\n try{return improved(src,r);}finally{r.close?.();}\n};\nengine.psTablet108=true;\nconst clean=document.getElementById('tabletClean'),original=document.getElementById('tabletOriginal');\nif(clean)clean.textContent='Rimuovi sfondo';\nif(original)original.textContent='Usa originale';\n})();",encoding='utf-8')
 print("Tablet 1.0.8 pairing, updates and local background adapter prepared")
+
+
+# Tablet 1.0.9: visible non-modal update notice, authenticated link monitor, stable native heartbeat ID.
+p=java/'MainActivity.java'
+s=p.read_text(encoding='utf-8')
+def once109(old,new):
+ global s
+ assert s.count(old)==1,old
+ s=s.replace(old,new,1)
+once109('private LinearLayout root, body; private WebView web; private TextView status;', '''private LinearLayout root, body; private WebView web; private TextView status, linkBadge;
+ private Button updateButton; private String newerVersion="";
+ private boolean linkProbe=false; private int linkHealth=0; private long lastUpdatePoll=0;''')
+once109('bar.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));if(active!=null){Button update=secondary("Aggiornamenti · v"+updates.version(),this::requestUpdate);update.setContentDescription("Controlla aggiornamenti, versione "+updates.version());bar.addView(update);', '''title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setTextSize(18);bar.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));linkBadge=null;updateButton=null;if(active!=null){linkBadge=label("● Verifica",12);linkBadge.setSingleLine(true);linkBadge.setPadding(dp(6),0,dp(6),0);bar.addView(linkBadge);renderLink();updateButton=secondary(newerVersion.isEmpty()?"v"+updates.version():"Aggiorna "+newerVersion,this::requestUpdate);updateButton.setContentDescription("Controlla aggiornamenti, versione "+updates.version());bar.addView(updateButton);''')
+once109('private void stopMonitor(){monitor.removeCallbacks(refreshTask);refreshId++;}', '''private void renderLink(){if(linkBadge==null)return;linkBadge.setText(linkHealth==1?"● Online":linkHealth==2?"● Offline":linkHealth==3?"● Verifica QR":"● Verifica");linkBadge.setTextColor(linkHealth==1?0xffa4efc6:linkHealth==2?0xffffb4ae:linkHealth==3?0xffffd18a:Color.WHITE);}
+ private void setLink(int value){linkHealth=value;renderLink();}
+ private String stableDeviceId(){String id=prefs.getString("native-device-id","");if(!id.matches("[a-f0-9]{32}")){id=java.util.UUID.randomUUID().toString().replace("-","");prefs.edit().putString("native-device-id",id).apply();}return id;}
+ private final Runnable linkedTask=new Runnable(){public void run(){
+  if(!foreground||isFinishing())return;
+  long now=SystemClock.elapsedRealtime();
+  if(lastUpdatePoll==0||now-lastUpdatePoll>=900000){lastUpdatePoll=now;updates.pollVersion(v->{newerVersion=v;if(updateButton!=null){updateButton.setText(v.isEmpty()?"v"+updates.version():"Aggiorna "+v);updateButton.setContentDescription(v.isEmpty()?"Controlla aggiornamenti":"Aggiornamento disponibile "+v);}});}
+  Pc pc=active;int seq=generation;
+  if(pc!=null&&verified&&!linkProbe){linkProbe=true;probes.execute(()->{
+   int health;try{preflight(pc,3500);health=1;}catch(Exception e){health=temporaryNetworkFailure(e)?2:3;}
+   final int result=health;runOnUiThread(()->{linkProbe=false;if(seq!=generation||active!=pc||!foreground||isFinishing())return;int prior=linkHealth;setLink(result);if(prior==2&&result==1&&web!=null&&initialPageLoaded){web.evaluateJavascript("window.dispatchEvent(new Event('online'))",null);}});
+  });}
+  monitor.postDelayed(this,20000);
+ }};
+ private void stopMonitor(){monitor.removeCallbacks(refreshTask);refreshId++;}''')
+once109('loadSaved(); cleanCaptureCache();Pc last=preferredPc();if(last!=null)connect(last);else showHome();new Handler(Looper.getMainLooper()).postDelayed(()->{if(foreground&&!isFinishing()&&active==null)updates.check(true,()->foreground&&active==null&&!isFinishing());},1200);','loadSaved(); cleanCaptureCache();Pc last=preferredPc();if(last!=null)connect(last);else showHome();')
+once109('connecting=true;retryPending=false;initialPageLoaded=false;stopWeb();verified=false;active=pc;shell();','connecting=true;retryPending=false;initialPageLoaded=false;stopWeb();verified=false;active=pc;setLink(0);shell();')
+once109('verified=true;if(!ready.host.equals(pc.host))','verified=true;setLink(1);if(!ready.host.equals(pc.host))')
+once109('retryPending=temporary;\n status.setText','retryPending=temporary;setLink(temporary?2:3);\n status.setText')
+once109('web.loadUrl(pc.origin()+"/#pair="+pc.token);','web.loadUrl(pc.origin()+"/#pair="+Uri.encode(pc.token)+"&client=android&device="+stableDeviceId()+"&version="+Uri.encode(updates.version()));')
+once109('PatenteStudioAndroid/1.0.8','PatenteStudioAndroid/1.0.9')
+once109('failureDialog=true;if(!initialPageLoaded&&foreground)','failureDialog=true;setLink(2);if(!initialPageLoaded&&foreground)')
+once109('foreground=true;if(updates!=null)updates.resume();','foreground=true;monitor.removeCallbacks(linkedTask);monitor.post(linkedTask);if(updates!=null)updates.resume();')
+once109('foreground=false;stopMonitor();super.onPause();','foreground=false;monitor.removeCallbacks(linkedTask);stopMonitor();super.onPause();')
+once109('foreground=false;stopMonitor();probes.shutdownNow();','foreground=false;monitor.removeCallbacks(linkedTask);stopMonitor();probes.shutdownNow();')
+# Always show update availability at home, too; preserve the existing grid.
+once109('foot.addView(secondary("Strumenti",this::toolsMenu));panel.addView(foot);','updateButton=secondary(newerVersion.isEmpty()?"Aggiornamenti":"Aggiorna "+newerVersion,this::requestUpdate);foot.addView(updateButton);foot.addView(secondary("Strumenti",this::toolsMenu));panel.addView(foot);')
+p.write_text(s,encoding='utf-8')
+edit(java/'TabletUpdates.java',[
+ ('return "1.0.8";','return "1.0.9";'),
+ ('void check(){check(false,()->true);}', '''private boolean polling=false;
+ void pollVersion(java.util.function.Consumer<String> notice){
+  if(closed||busy||polling)return;polling=true;
+  new Thread(()->{try{JSONObject m=manifest();String v=m.getString("version");String name=m.getString("file");String sha=m.getString("sha256");long size=m.getLong("size");int code=m.getInt("versionCode");
+   if(!v.matches("[0-9]+\\\\.[0-9]+\\\\.[0-9]+")||!name.equals("PatenteStudio-Tablet-"+v+".apk")||!sha.matches("[a-fA-F0-9]{64}")||size<1||size>MAX)throw new IOException("Indice non valido");
+   String latest=code>installed().versionCode?v:"";ui(()->{polling=false;notice.accept(latest);});
+  }catch(Exception e){ui(()->polling=false);}}).start();
+ }
+ void check(){check(false,()->true);}''')
+])
+# Restore single-face gate from PC 0.9.2; optimize mask interpolation without changing thresholds.
+p=assets/'photo-background.js'
+s=p.read_text(encoding='utf-8')
+a=s.index(' function interp('); b=s.index(' const c=document.createElement',a)
+s=s[:a]+''' // Cache coordinate transforms per mask size; eliminate per-pixel allocation.
+ const axes=new Map();
+ for(const m of maps){
+  const key=m.w+'x'+m.h;
+  if(!axes.has(key)){
+   const x0=new Int32Array(w),x1=new Int32Array(w),tx=new Float32Array(w),y0=new Int32Array(h),y1=new Int32Array(h),ty=new Float32Array(h);
+   for(let x=0;x<w;x++){const q=clamp((x+.5)*m.w/w-.5,0,m.w-1);x0[x]=Math.floor(q);x1[x]=Math.min(x0[x]+1,m.w-1);tx[x]=q-x0[x];}
+   for(let y=0;y<h;y++){const q=clamp((y+.5)*m.h/h-.5,0,m.h-1);y0[y]=Math.floor(q)*m.w;y1[y]=Math.min(Math.floor(q)+1,m.h-1)*m.w;ty[y]=q-Math.floor(q);}
+   axes.set(key,{x0,x1,tx,y0,y1,ty});
+  }
+  m.a=axes.get(key);
+ }
+ function interp(m,x,y){
+  const a=m.a,i=a.x0[x],j=a.x1[x],u=a.y0[y],v=a.y1[y],tx=a.tx[x],ty=a.ty[y],d=m.d;
+  return (d[u+i]*(1-tx)+d[u+j]*tx)*(1-ty)+(d[v+i]*(1-tx)+d[v+j]*tx)*ty;
+ }
+'''+s[b:]
+assert '[bg,hair,skin,face,cloth,other].every(Number.isFinite)' in s
+s=s.replace('[bg,hair,skin,face,cloth,other].every(Number.isFinite)','(Number.isFinite(bg)&&Number.isFinite(hair)&&Number.isFinite(skin)&&Number.isFinite(face)&&Number.isFinite(cloth)&&Number.isFinite(other))')
+s=s.replace('if(hair>.06)strength[i]*=1-smooth((hair-.06)/.06);','if(hair>.06){weakHair++;strength[i]*=1-smooth((hair-.06)/.06);}')
+s=s.replace('if(!src||!face)throw Error(\'Verifica prima che il volto sia rilevato e il ritaglio corretto.\');','''if(!src||!face)throw Error('Verifica prima che il volto sia rilevato e il ritaglio corretto.');
+ if(typeof engine.detectFace!=='function')return base(src,face,'gentle',onStatus);
+ onStatus('Verifica del volto nel ritaglio…');
+ const detected=await engine.detectFace(src);
+ if(!detected||detected.count!==1||!detected.face)throw Error('È necessario un solo volto rilevato con sicurezza. Conserva l’originale o correggi il ritaglio.');
+ face=detected.face;''')
+s=s.replace('weakHair,engine:', 'weakHair:weakHair/N,engine:')
+p.write_text(s,encoding='utf-8')
+edit(root/'app/build.gradle',[("versionCode 9; versionName '1.0.8'","versionCode 10; versionName '1.0.9'")])
+print("Tablet 1.0.9 prepared")

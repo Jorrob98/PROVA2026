@@ -1,0 +1,15 @@
+# Collaudo remoto Android 1.0.9 — 30 novembre 2026
+Versione pubblicata 1.0.9, code 10, indice main verificato. Nessun aggiornamento Android o PC pubblicato da questo collaudo.
+## Test effettivi
+- Sorgente Android estratto dal kit della build 46433616802. SHA256 APK unsigned f06f2b193103ec2528468e361a3a49a29c989a573bd1e470dc2556b994043b8b.
+- Harness Java: 27 verifiche superate, eseguendo i metodi scheduleReconnect, temporaryNetworkFailure e pollVersion estratti dal sorgente originale con stub per timer, Activity, manifest e callback. Connessione rifiutata, timeout, rifiuto TLS/autorizzazione, backoff 5/10/20/40s, retry obsoleto/pausa/già collegato, ripresa, versione nuova/uguale/vecchia, nome file errato, hash malformato, dimensione zero, assenza Internet.
+- Harness Node: 8 verifiche superate, eseguendo tabletHeartbeat e reconnect estratti da web/app.js del PC 0.9.2 con API simulate. Sessione offline e ripresa, heartbeat, ID/versione, ripresa coda, assenza di chiamata sessione concorrente in presenza di coda, conteggio pending, modalità admin esclusa.
+- Totale 35 verifiche logiche, non collaudo end-to-end su Android/Windows.
+## Limiti e punti aperti
+- Chromium ha bloccato l'accesso al server locale di prova (ERR_BLOCKED_BY_ADMINISTRATOR). Le foto di esempio astronaut e grace_hopper non sono state elaborate dal modello reale. Tentativo alternativo OpenCV DNN: importazione del TFLite bloccata dall'operatore TRANSPOSE_CONV non supportato. Non attribuire risultati di test precedenti con maschere simulate a fotografie reali.
+- Velocità AI su Android reale non misurata.
+- Dopo riavvio a IP invariato: logica di retry/riattivazione verificata in harness, non riavvio fisico. A WebView già caricato il monitor continua a interrogare l'host attivo: cambio IP durante pratica richiede ulteriore gestione conservativa, senza ricaricare o perdere acquisizioni; non garantire recupero automatico in questo scenario.
+- Poll aggiornamenti esaminato: se busy/polling impedisce l'avvio, il successivo controllo automatico può avvenire dopo 15 minuti; il controllo manuale rimane disponibile. Nessun nuovo APK necessario per questo collaudo.
+- Multi-PC: la 0.9.2 pubblicata supporta heartbeat nativo e ID/versione; l'API multi-PC v2 della candidata PC 0.9.3 non è ancora un contratto definitivo collaudato. Non inventare endpoint e non modificare Windows. Attendere contratto verificato per pairing, revoca, assegnazione pratica, upload idempotente foto/firma, recovery, isolamento agenzie e stati tablet.
+## Prova fisica necessaria
+Tablet in 1.0.9, PC su rete locale, pratica di test con dati fittizi, spegnere e riavviare il PC e verificare stato e invio una sola volta, misurare tempi AI a freddo e a caldo con foto autorizzate e confronto originale/corretto. Verificare anche la notifica al prossimo aggiornamento autentico, senza installare pacchetti di prova non firmati.

@@ -1,8 +1,8 @@
 {
-  "version": "0.9.1",
-  "file": "PatenteStudio-Originale-LAN-0.9.1-Windows.exe",
-  "sha256": "c7884056a0261888fb1c01271034e04da6ba7032caf3c52819cb96ceaf3cdda0",
-  "notes": "Correzioni grafiche Impostazioni e Nuova pratica; ripristino livelli e pennello di rimozione sfondo nel PC. Motore AI offline e collegamenti invariati.",
-  "url": "https://raw.githubusercontent.com/Jorrob98/PROVA2026/main/patente-studio-updates/PatenteStudio-Originale-LAN-0.9.1-Windows.exe",
-  "signature": "ALty7hsjWEmrXBoDVBnkgD0CTeApayGuXh1CU2Zd/Y6w9CLZwwEE6SnWCYV5pDLEWeUOLod4egJEk5tiyg+YAQ=="
+  "version": "0.9.2",
+  "file": "PatenteStudio-Originale-LAN-0.9.2-Windows.exe",
+  "sha256": "cfd2b2443503b0230d0f48ac3fb7a63c4232db5ec6f920c6c43bddd5d438f679",
+  "notes": "Diagnostica nascosta in modalita essenziale, accessibile in modalita avanzata. Grafica e motore fotografico invariati.",
+  "url": "https://raw.githubusercontent.com/Jorrob98/PROVA2026/main/patente-studio-updates/PatenteStudio-Originale-LAN-0.9.2-Windows.exe",
+  "signature": "+zJ5Nrf9Fw2/1o4yqGKPrFQEHcoRfjF6mo4uQ1GN4yP3CSDc9J2jmsB+uOxdXGV/NlwOKFgsVhk0p5OlYTOtDA=="
 }

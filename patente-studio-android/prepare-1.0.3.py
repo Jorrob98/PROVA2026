@@ -394,3 +394,47 @@ html.ps-native-compact #captureScreen .success-illustration{margin:6px auto!impo
 edit(root/'app/build.gradle',[("versionCode 5; versionName '1.0.4'","versionCode 6; versionName '1.0.5'")])
 edit(java/'TabletUpdates.java',[('return "1.0.4";','return "1.0.5";')])
 print("Tablet-only compact UX candidate prepared")
+
+
+# Final compact layout refinements validated against the six acquisition states.
+p=root/'app/src/main/assets/tablet-capture.css'
+with p.open('a',encoding='utf-8') as f:
+ f.write('''
+html.ps-native-compact #captureScreen .signature-frame{flex:0 0 auto!important;height:clamp(125px,calc(100dvh - 340px),480px)!important}
+html.ps-native-compact #captureScreen .icao-spec-row{padding:5px 8px!important;min-height:0!important}
+@media (min-width:700px) and (max-height:850px){
+ html.ps-native-compact #captureScreen .capture-step[data-page="1"]:has(#photoEditor:not(.hidden)){gap:5px!important}
+ html.ps-native-compact #captureScreen .photo-editor:not(.hidden){grid-template-columns:minmax(0,.8fr) minmax(0,1.05fr) minmax(0,1.15fr)!important;grid-template-rows:auto auto auto auto auto;gap:4px 8px!important;align-items:start}
+ html.ps-native-compact #captureScreen .editor-label{grid-column:1/-1;grid-row:1}
+ html.ps-native-compact #captureScreen .photo-preview-wrap{grid-column:1;grid-row:2/5;align-self:start}
+ html.ps-native-compact #captureScreen .photo-preview-wrap canvas{height:clamp(105px,25dvh,200px)!important}
+ html.ps-native-compact #captureScreen .editor-controls{grid-column:2;grid-row:2;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px 8px!important}
+ html.ps-native-compact #captureScreen .photo-editor>.camera-buttons{grid-column:2;grid-row:3/5;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px!important;align-items:stretch}
+ html.ps-native-compact #captureScreen .photo-editor>.camera-buttons .button{padding:5px!important;font-size:12px!important}
+ html.ps-native-compact #captureScreen .photo-editor .control-group label{line-height:1.15!important}
+ html.ps-native-compact #captureScreen .quality-warnings{grid-column:3;grid-row:2}
+ html.ps-native-compact #captureScreen .icao-spec-row{grid-column:3;grid-row:3;flex-wrap:wrap!important}
+ html.ps-native-compact #captureScreen .icao-confirm{grid-column:3;grid-row:4}
+ html.ps-native-compact #captureScreen .editor-hint{grid-column:3;grid-row:5}
+ html.ps-native-compact #captureScreen #tabletCompare:not(.hidden){grid-column:1;grid-row:5;align-self:start}
+ html.ps-native-compact #captureScreen #tabletCompare p{margin:0 0 2px!important;font-size:10px!important;line-height:1.2!important}
+ html.ps-native-compact #captureScreen #tabletCompare canvas{max-height:64px!important}
+ html.ps-native-compact #captureScreen .photo-editor:has(#tabletCompare:not(.hidden)) .photo-preview-wrap{grid-row:2/3}
+ html.ps-native-compact #captureScreen .photo-editor:has(#tabletCompare:not(.hidden)) #tabletCompare{grid-row:3/6}
+ html.ps-native-compact #captureScreen .photo-editor:has(#tabletCompare:not(.hidden)) .photo-preview-wrap canvas{height:clamp(85px,18dvh,140px)!important}
+}
+@media (max-width:699px) and (max-height:950px){
+ html.ps-native-compact #captureScreen .photo-editor:has(#tabletCompare:not(.hidden)) .photo-preview-wrap canvas{height:clamp(100px,17dvh,155px)!important}
+ html.ps-native-compact #captureScreen #tabletCompare canvas{max-height:68px!important}
+ html.ps-native-compact #captureScreen #tabletCompare p{margin:0 0 4px!important;font-size:11px!important}
+}
+@media (min-width:700px) and (max-height:580px){
+ html.ps-native-compact #captureScreen:not(.hidden){padding:5px 10px!important;gap:5px!important}
+ html.ps-native-compact #captureScreen .capture-card{padding:8px!important}
+ html.ps-native-compact #captureScreen .steps{min-height:32px!important;padding:0 6px!important}
+ html.ps-native-compact #captureScreen .photo-editor:not(.hidden){padding:6px!important}
+}
+''')
+# Fit cards based on usable viewport, accounting for page controls and system bars.
+edit(java/'MainActivity.java',[('int columns=w>=850?3:w>=480?2:1,rows=h>=780?3:h>=540?2:1;', 'int columns=w>=850?3:w>=480?2:1,rows=h>=780?3:h>=620?2:1;')])
+print("Compact layout refinements prepared")

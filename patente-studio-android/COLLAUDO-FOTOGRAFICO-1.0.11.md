@@ -1,0 +1,8 @@
+# Patente Studio Tablet — benchmark fotografico della candidata 1.0.11
+Commit del motore 306cc32fba4e6febc075b092ea63a6a7c32d1e4b. Build Android 46482069619 completata con successo. File app/src/main/assets/photo-background.js SHA-256 c1c5bea5b9094b43eaa8f34c3001d358c4205d56e39c52794ccf342cf3bd4e6b verificato nel kit. Confronto con kit candidato precedente: unico file sorgente modificato photo-background.js; versionName 1.0.11, versionCode 12 invariati. Nessuna modifica Windows.
+## Risultati
+- 100.000 casi sintetici del compositore di maschere, tutti con esito atteso: 60.000 accettati, 40.000 respinti; 100 ulteriori verifiche a 260x315 tutte superate.
+- Confronto sul medesimo campione di 1.000 casi sintetici: precedente 700/1000, correzione 1000/1000. Il risultato non rappresenta una misura di accuratezza generale del modello AI.
+- MediaPipe effettivo in Chromium con display virtuale: 100/100 ritagli fotografici positivi del piccolo sottoinsieme LFW, 10 falsi positivi su 100 immagini negative, tutti e 10 respinti dal controllo successivo del motore. Due fotografie campione complete elaborate, con residui e imperfezioni lungo alcuni bordi. Nessun dato di clienti.
+## Limiti
+Non sono stati elaborati 100.000 volti fotografici reali. Lo stress sintetico non li sostituisce. Occorre un dataset indipendente di almeno 100.000 immagini reali con licenza/consenso compatibili e un benchmark annotato di segmentazione, volto, margini e qualità del risultato. Non certificare conformità ICAO automatica né prestazioni sul tablet fisico. Mantenere controllo dell'operatore, originale e versione produttiva 1.0.9. Non firmare/pubblicare prima di completamento del collaudo congiunto e della rete multi-PC.

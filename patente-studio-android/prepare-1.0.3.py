@@ -282,3 +282,115 @@ edit(root/'app/build.gradle',[("versionCode 4; versionName '1.0.3'","versionCode
 edit(java/'TabletUpdates.java',[('return "1.0.3";','return "1.0.4";')])
 # User agent is deliberately preserved to avoid changing compatibility behavior.
 print("Visual-only Android candidate prepared")
+
+
+# Tablet-only 1.0.5: compact paged home and responsive presentation of existing capture steps.
+p=java/'MainActivity.java'
+s=p.read_text(encoding='utf-8')
+a=s.index(' private void showHome(){')
+b=s.index('\n',a)
+assert 'startMonitor();}' in s[a:b] and 'ScrollView scroll' in s[a:b]
+s=s[:a]+''' private int homePage=0;
+ private void toolsMenu(){new AlertDialog.Builder(this).setTitle("Strumenti").setItems(new String[]{"Diagnostica","Modalità tablet dedicato","Controlla aggiornamenti"},(d,i)->{if(i==0)diagnostics();else if(i==1)toggleDedicated();else updates.check(false,()->active==null&&!isFinishing());}).setNegativeButton("Chiudi",null).show();}
+ private void pcMenu(Pc pc){new AlertDialog.Builder(this).setTitle(pcName(pc)).setItems(new String[]{"Rinomina","Rimuovi"},(d,i)->{if(i==0)rename(pc);else new AlertDialog.Builder(this).setMessage("Rimuovere questa postazione?").setNegativeButton("Annulla",null).setPositiveButton("Rimuovi",(x,w)->{saved.remove(pc.host);persist();showHome();}).show();}).show();}
+ private void showHome(){stopMonitor();indicators.clear();generation++;verified=false;stopWeb();active=null;shell();drawHome();}
+ private void drawHome(){
+  stopMonitor();indicators.clear();body.removeAllViews();
+  int w=getResources().getConfiguration().screenWidthDp,h=getResources().getConfiguration().screenHeightDp;
+  int columns=w>=850?3:w>=480?2:1,rows=h>=780?3:h>=540?2:1;
+  int capacity=Math.min(6,columns*rows);
+  java.util.List<Pc> pcs=new ArrayList<>();Iterator<String> it=saved.keys();while(it.hasNext()){String host=it.next();JSONObject obj=saved.optJSONObject(host);if(obj!=null)pcs.add(new Pc(host,obj.optString("pin"),obj.optString("token"),obj.optString("keyPin")));}
+  int pages=Math.max(1,(pcs.size()+capacity-1)/capacity);homePage=Math.min(Math.max(0,homePage),pages-1);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(16),dp(10),dp(16),dp(10));body.addView(panel,new LinearLayout.LayoutParams(-1,-1));
+  LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);TextView title=label("Scegli postazione",22);title.setTypeface(null,android.graphics.Typeface.BOLD);heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));TextView count=label(pcs.size()+" PC",13);count.setTextColor(MUTED);heading.addView(count);panel.addView(heading);
+  spaced(panel,button("+  Scansiona QR del PC",()->new IntentIntegrator(this).setDesiredBarcodeFormats(IntentIntegrator.QR_CODE).setPrompt("Inquadra il QR di Patente Studio sul PC").setBeepEnabled(false).setOrientationLocked(false).initiateScan()),8);
+  LinearLayout grid=new LinearLayout(this);grid.setOrientation(LinearLayout.VERTICAL);panel.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
+  if(pcs.isEmpty()){TextView empty=label("Nessuna postazione salvata. Scansiona il QR sul PC per iniziare.",16);empty.setGravity(Gravity.CENTER);empty.setTextColor(MUTED);grid.addView(empty,new LinearLayout.LayoutParams(-1,0,1));}
+  else {int start=homePage*capacity,end=Math.min(start+capacity,pcs.size());int shownRows=(end-start+columns-1)/columns;
+   for(int r=0;r<shownRows;r++){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);grid.addView(row,new LinearLayout.LayoutParams(-1,0,1));
+    for(int c=0;c<columns;c++){int index=start+r*columns+c;LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-1,1);cp.setMargins(dp(4),dp(4),dp(4),dp(4));if(index>=end){row.addView(new View(this),cp);continue;}Pc pc=pcs.get(index);
+     LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setGravity(Gravity.CENTER_VERTICAL);card.setPadding(dp(10),dp(4),dp(10),dp(4));card.setBackground(surface(Color.WHITE,BORDER,14));row.addView(card,cp);
+     LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);TextView name=label(pcName(pc),16);name.setSingleLine(true);name.setEllipsize(android.text.TextUtils.TruncateAt.END);name.setTypeface(null,android.graphics.Typeface.BOLD);name.setContentDescription(pcName(pc));top.addView(name,new LinearLayout.LayoutParams(0,-2,1));Button menu=secondary("⋯",()->pcMenu(pc));menu.setContentDescription("Opzioni "+pcName(pc));top.addView(menu,new LinearLayout.LayoutParams(dp(48),dp(48)));card.addView(top);
+     TextView available=label("● Verifica in corso",12);available.setSingleLine(true);available.setEllipsize(android.text.TextUtils.TruncateAt.END);available.setPadding(0,0,0,dp(4));available.setTextColor(MUTED);card.addView(available);indicators.put(pc,available);card.addView(button("Collega",()->connect(pc)),new LinearLayout.LayoutParams(-1,dp(48)));
+    }
+   }
+  }
+  if(pages>1){LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER_VERTICAL);Button prev=secondary("‹ Precedenti",()->{homePage--;drawHome();});prev.setEnabled(homePage>0);nav.addView(prev,new LinearLayout.LayoutParams(0,-2,1));TextView page=label((homePage+1)+" / "+pages,13);page.setGravity(Gravity.CENTER);nav.addView(page,new LinearLayout.LayoutParams(dp(70),-2));Button next=secondary("Successive ›",()->{homePage++;drawHome();});next.setEnabled(homePage+1<pages);nav.addView(next,new LinearLayout.LayoutParams(0,-2,1));panel.addView(nav);}
+  LinearLayout foot=new LinearLayout(this);foot.setGravity(Gravity.CENTER_VERTICAL);TextView version=label("v"+updates.version()+" · Rete locale",12);version.setTextColor(MUTED);foot.addView(version,new LinearLayout.LayoutParams(0,-2,1));foot.addView(secondary("Strumenti",this::toolsMenu));panel.addView(foot);startMonitor();
+ }
+ @Override public void onConfigurationChanged(android.content.res.Configuration config){super.onConfigurationChanged(config);if(active==null&&body!=null)drawHome();}
+'''+s[b:]
+# use the literal from the original Java line, without changing its existing behavior
+old="""if(sameOrigin(url,pc))w.evaluateJavascript("(function(){var x=document.querySelector('label[for=photoUpload]');if(x)x.textContent='Scatta o carica foto (Android)';})()",null);"""
+assert s.count(old)==1
+s=s.replace(old,old+'if(verified&&active==pc&&web==w&&sameOrigin(url,pc))applyCaptureStyle(w);')
+pos=s.index(' private void probeConnection(')
+s=s[:pos]+''' private void applyCaptureStyle(WebView w){
+  try(InputStream in=getAssets().open("tablet-capture.css");ByteArrayOutputStream out=new ByteArrayOutputStream()){
+   byte[] buffer=new byte[4096];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+   String css=new String(out.toByteArray(),StandardCharsets.UTF_8);
+   w.evaluateJavascript("(function(){var c=document.getElementById('captureScreen');if(!c)return;document.documentElement.classList.add('ps-native-compact');var s=document.getElementById('ps-native-compact-style');if(!s){s=document.createElement('style');s.id='ps-native-compact-style';document.head.appendChild(s);}s.textContent="+JSONObject.quote(css)+";})()",null);
+  }catch(IOException ignored){}
+ }
+'''+s[pos:]
+p.write_text(s,encoding='utf-8')
+assets=root/'app/src/main/assets'
+assets.mkdir(parents=True,exist_ok=True)
+(assets/'tablet-capture.css').write_text('''/* Scoped to the native tablet, no changes to actions, inputs or validation. */
+html.ps-native-compact:has(#captureScreen:not(.hidden)){--ps-blue:#245da8;--ps-ink:#16375d;--ps-muted:#516880;--primary:#245da8;--primary-dark:#16375d;--bg:#eef3f8;--border:#d5e0ed;--ink:#16375d;min-height:100%}
+html.ps-native-compact:has(#captureScreen:not(.hidden)) body{margin:0!important;background:#eef3f8!important;min-width:0!important}
+html.ps-native-compact:has(#captureScreen:not(.hidden)) #appShell{min-height:100dvh!important;display:flex!important;flex-direction:column!important}
+html.ps-native-compact:has(#captureScreen:not(.hidden)) #appShell>.topbar{height:44px!important;min-height:44px!important;padding:3px 12px!important;flex-wrap:nowrap!important;gap:8px!important;background:white!important;border-bottom:1px solid #d5e0ed!important}
+html.ps-native-compact:has(#captureScreen:not(.hidden)) .topbar .brand{gap:7px!important}
+html.ps-native-compact:has(#captureScreen:not(.hidden)) .topbar .brand-mark{width:29px!important;height:29px!important;background:#16375d!important}
+html.ps-native-compact:has(#captureScreen:not(.hidden)) .topbar .brand small{display:none!important}
+html.ps-native-compact:has(#captureScreen:not(.hidden)) .topbar .brand strong{font-size:15px!important;color:#16375d!important}
+html.ps-native-compact:has(#captureScreen:not(.hidden)) .topbar .brand strong span{color:#245da8!important}
+html.ps-native-compact:has(#captureScreen:not(.hidden)) .connection{font-size:12px!important;color:#12794c!important}
+html.ps-native-compact:has(#captureScreen:not(.hidden)) .connection.offline{color:#b42338!important}
+html.ps-native-compact:has(#captureScreen:not(.hidden)) #appShell>main{flex:1;min-height:0}
+html.ps-native-compact #captureScreen:not(.hidden){width:100%!important;max-width:1100px!important;margin:auto!important;padding:8px 12px!important;min-height:calc(100dvh - 44px)!important;display:flex!important;flex-direction:column!important;gap:8px!important;color:#16375d!important;box-sizing:border-box}
+html.ps-native-compact #captureScreen .capture-heading,html.ps-native-compact #captureScreen .capture-footer,html.ps-native-compact #captureScreen .step-mini{display:none!important}
+html.ps-native-compact #captureScreen .steps{margin:0!important;padding:2px 6px!important;min-height:38px;flex-shrink:0;justify-content:center;flex-wrap:nowrap!important;gap:8px!important}
+html.ps-native-compact #captureScreen .step{gap:6px!important;color:#516880!important}
+html.ps-native-compact #captureScreen .step span{width:30px!important;height:30px!important;font-size:13px!important}
+html.ps-native-compact #captureScreen .step.active span{background:#245da8!important;color:white!important}
+html.ps-native-compact #captureScreen .step.done span{background:#12794c!important;color:white!important}
+html.ps-native-compact #captureScreen .capture-card{flex:1;min-height:0;padding:12px!important;border-radius:16px!important;background:white!important;border:1px solid #d5e0ed!important;display:flex!important;flex-direction:column!important}
+html.ps-native-compact #captureScreen .capture-step:not(.hidden){flex:1;display:flex!important;flex-direction:column!important;gap:8px!important;min-height:0}
+html.ps-native-compact #captureScreen .step-heading{margin:0!important}
+html.ps-native-compact #captureScreen .step-heading h2{font-size:clamp(18px,3vw,25px)!important;line-height:1.15!important;margin:0 0 3px!important;color:#16375d!important}
+html.ps-native-compact #captureScreen .step-heading p{font-size:12px!important;line-height:1.3!important;margin:0!important;color:#516880!important}
+html.ps-native-compact #captureScreen .button,html.ps-native-compact #captureScreen .upload-label{min-height:44px!important;padding:8px 12px!important;font-size:13px!important;border-radius:10px!important;white-space:normal!important;text-align:center!important}
+html.ps-native-compact #captureScreen .button-primary{background:#245da8!important;color:white!important}
+html.ps-native-compact #captureScreen .button-outline{background:#f4f7fb!important;border-color:#d5e0ed!important;color:#16375d!important}
+html.ps-native-compact #captureScreen .name-fields{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;margin:0!important}
+html.ps-native-compact #captureScreen .hint-card{padding:10px!important;margin:0!important;background:#f4f7fb!important}
+html.ps-native-compact #captureScreen #toPhoto,html.ps-native-compact #captureScreen .step-footer{margin-top:auto!important}
+html.ps-native-compact #captureScreen .step-footer{position:sticky;bottom:0;background:white;z-index:3;gap:8px!important;padding:4px 0!important;flex-shrink:0}
+html.ps-native-compact #captureScreen .step-footer .button-primary{flex:1}
+html.ps-native-compact #captureScreen .camera-panel{height:clamp(150px,calc(100dvh - 245px),520px)!important;min-height:0!important;margin:0!important;flex:1;background:#142c49!important}
+html.ps-native-compact #captureScreen .camera-buttons,html.ps-native-compact #captureScreen .signature-tools{margin:0!important;gap:6px!important;flex-wrap:wrap!important}
+html.ps-native-compact #captureScreen .photo-editor:not(.hidden){display:grid!important;grid-template-columns:minmax(125px,0.8fr) minmax(0,1.2fr);gap:7px 10px!important;padding:8px!important;margin:0!important;background:#f4f7fb!important;align-content:start}
+html.ps-native-compact #captureScreen .editor-label,html.ps-native-compact #captureScreen .icao-confirm,html.ps-native-compact #captureScreen .icao-spec-row,html.ps-native-compact #captureScreen .quality-warnings,html.ps-native-compact #captureScreen .editor-hint,html.ps-native-compact #captureScreen #tabletCompare{grid-column:1/-1;margin:0!important}
+html.ps-native-compact #captureScreen .photo-preview-wrap{padding:4px!important;margin:0!important;min-width:0}
+html.ps-native-compact #captureScreen .photo-preview-wrap canvas{width:auto!important;height:clamp(100px,28dvh,255px)!important;max-width:100%!important;object-fit:contain}
+html.ps-native-compact #captureScreen .editor-controls{grid-template-columns:1fr!important;gap:2px!important;align-content:center}
+html.ps-native-compact #captureScreen .control-group input{margin:3px 0!important;accent-color:#245da8!important}
+html.ps-native-compact #captureScreen .photo-editor>.camera-buttons{grid-column:1/-1}
+html.ps-native-compact #captureScreen #tabletCompare canvas{max-height:100px!important;object-fit:contain}
+html.ps-native-compact #captureScreen .quality-warnings:not(:empty){padding:6px!important;font-size:11px!important;line-height:1.3!important}
+html.ps-native-compact #captureScreen .icao-confirm{padding:6px!important;gap:6px!important}
+html.ps-native-compact #captureScreen .icao-confirm small,html.ps-native-compact #captureScreen .editor-hint{font-size:10px!important;line-height:1.3!important}
+html.ps-native-compact #captureScreen .signature-frame{flex:1;height:clamp(125px,calc(100dvh - 255px),420px)!important;min-height:125px!important}
+html.ps-native-compact #captureScreen .signature-info{padding:6px!important;font-size:11px!important;line-height:1.3!important}
+html.ps-native-compact #captureScreen .pending-message,html.ps-native-compact #captureScreen .queued-banner{margin:0!important;padding:6px!important;line-height:1.3!important}
+html.ps-native-compact #captureScreen .file-confirm{margin:8px 0!important}
+html.ps-native-compact #captureScreen .success-illustration{margin:6px auto!important}
+@media(min-width:700px){html.ps-native-compact #captureScreen .photo-editor:not(.hidden){grid-template-columns:minmax(145px,.8fr) minmax(0,1.2fr)}html.ps-native-compact #captureScreen .editor-controls{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:430px){html.ps-native-compact #captureScreen .name-fields{grid-template-columns:1fr!important}html.ps-native-compact #captureScreen .step strong{font-size:10px!important}}
+/* Never clip validation messages or touch targets if the keyboard or a small screen reduces usable height. */
+''',encoding='utf-8')
+edit(root/'app/build.gradle',[("versionCode 5; versionName '1.0.4'","versionCode 6; versionName '1.0.5'")])
+edit(java/'TabletUpdates.java',[('return "1.0.4";','return "1.0.5";')])
+print("Tablet-only compact UX candidate prepared")

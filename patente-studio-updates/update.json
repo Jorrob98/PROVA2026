@@ -1,8 +1,8 @@
 {
-  "version": "0.9.0",
-  "file": "PatenteStudio-Originale-LAN-0.9.0-Windows.exe",
-  "sha256": "a865a31fbff4b9ac858596801da757428a31465b638ef98ef12bacf187b9cfde",
-  "notes": "Apertura cartella documenti corretta, dashboard e anteprime ottimizzate, piccoli bug risolti. Grafica e impostazioni invariate.",
-  "url": "https://raw.githubusercontent.com/Jorrob98/PROVA2026/main/patente-studio-updates/PatenteStudio-Originale-LAN-0.9.0-Windows.exe",
-  "signature": "yxw/OSCNLWwfNM+MVFVzaqrueLIYYsa1m59DME3RKeBLeubRDB1OWtVJCJHwuFMw9rXuZCk3OaJPIuasy+TrAA=="
+  "version": "0.9.1",
+  "file": "PatenteStudio-Originale-LAN-0.9.1-Windows.exe",
+  "sha256": "c7884056a0261888fb1c01271034e04da6ba7032caf3c52819cb96ceaf3cdda0",
+  "notes": "Correzioni grafiche Impostazioni e Nuova pratica; ripristino livelli e pennello di rimozione sfondo nel PC. Motore AI offline e collegamenti invariati.",
+  "url": "https://raw.githubusercontent.com/Jorrob98/PROVA2026/main/patente-studio-updates/PatenteStudio-Originale-LAN-0.9.1-Windows.exe",
+  "signature": "ALty7hsjWEmrXBoDVBnkgD0CTeApayGuXh1CU2Zd/Y6w9CLZwwEE6SnWCYV5pDLEWeUOLod4egJEk5tiyg+YAQ=="
 }

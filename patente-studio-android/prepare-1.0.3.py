@@ -753,3 +753,16 @@ edit(root/'app/build.gradle',[("versionCode 10; versionName '1.0.9'","versionCod
 
 (assets/'recovery-guard.js').write_text("(()=>{\n'use strict';\nif(window.top!==window)return;\nwindow.psTabletIdle110=function(lock){\n const by=id=>document.getElementById(id);\n const hidden=e=>!!e&&e.classList.contains('hidden');\n const c=by('captureScreen'),p0=c&&c.querySelector('.capture-step[data-page=\"0\"]');\n const surname=by('surname'),first=by('firstName'),claim=by('psClaimCode'),claimButton=by('psClaimButton'),q=by('queuedCount'),qBanner=by('queuedBanner'),rec=by('captureRecovery'),recStatus=by('captureRecoveryStatus'),editor=by('photoEditor'),camera=by('cameraVideo'),send=by('sendJob');\n if(!c||hidden(c)||!p0||hidden(p0)||!surname||!first||!q||!qBanner||!rec||!recStatus||!editor||!camera||!send)return false;\n if(surname.value.trim()||first.value.trim()||(claim&&claim.value.trim())||(claimButton&&claimButton.disabled))return false;\n if(q.textContent.trim()!=='0'||!hidden(qBanner)||!hidden(editor)||camera.srcObject||by('icaoConfirm')?.checked)return false;\n const s=recStatus.textContent.trim();\n if(rec.checked?!s.startsWith('Recupero cifrato attivo'):!s.startsWith('Disattivato:'))return false;\n if(lock){document.body.inert=true;setTimeout(()=>{if(document.body)document.body.inert=false;},3000);}\n return true;\n};\n})();",encoding='utf-8')
 print("Tablet 1.0.10 conservative IP recovery and AI timings candidate prepared")
+
+
+# Harden the idle guard against an outstanding send and delayed JS callback.
+p=assets/'recovery-guard.js'
+s=p.read_text(encoding='utf-8')
+assert "||camera.srcObject||" in s
+s=s.replace("||camera.srcObject||","||camera.srcObject||send.disabled||")
+s=s.replace("if(lock){document.body.inert=true;","if(lock){if(!document.body||!('inert' in document.body)||document.body.inert)return false;document.body.inert=true;")
+p.write_text(s,encoding='utf-8')
+edit(java/'MainActivity.java',[
+ ('WebView view=web;idleGuardBusy=true;','WebView view=web;idleGuardBusy=true;final long guardStarted=SystemClock.elapsedRealtime();'),
+ ('if(!"true".equals(answer)||seq!=generation','if(!"true".equals(answer)||SystemClock.elapsedRealtime()-guardStarted>=2500||seq!=generation')
+])

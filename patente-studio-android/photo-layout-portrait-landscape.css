@@ -1,0 +1,47 @@
+/* Tablet photo step: responsive, independently of camera sensor orientation. */
+html.ps-native-compact:has(#captureScreen:not(.hidden) .capture-step[data-page="1"]:not(.hidden)) #appShell{height:100dvh!important;min-height:0!important;overflow:hidden!important}
+html.ps-native-compact:has(#captureScreen:not(.hidden) .capture-step[data-page="1"]:not(.hidden)) #appShell>main{display:flex!important;flex-direction:column!important;min-height:0!important;overflow:hidden!important}
+html.ps-native-compact #captureScreen:has(.capture-step[data-page="1"]:not(.hidden)):not(.hidden){height:100%!important;min-height:0!important;flex:1 1 0!important;margin:0 auto!important;padding:6px 10px!important;gap:4px!important;overflow:hidden!important}
+html.ps-native-compact #captureScreen:has(.capture-step[data-page="1"]:not(.hidden)) .capture-card{min-height:0!important;flex:1 1 0!important;padding:8px!important;overflow:hidden!important}
+html.ps-native-compact #captureScreen .capture-step[data-page="1"]:not(.hidden){min-height:0!important;flex:1 1 0!important;gap:6px!important;overflow:hidden!important}
+html.ps-native-compact #captureScreen .capture-step[data-page="1"] .step-heading{flex:0 0 auto!important}
+html.ps-native-compact #captureScreen .capture-step[data-page="1"] .step-heading p{display:none!important}
+html.ps-native-compact #captureScreen .capture-step[data-page="1"] #cameraPanel:not(.hidden){height:auto!important;min-height:0!important;flex:1 1 0!important;width:100%!important}
+html.ps-native-compact #captureScreen .capture-step[data-page="1"] #cameraVideo{object-fit:contain!important}
+html.ps-native-compact #captureScreen .capture-step[data-page="1"]>.camera-buttons{flex:0 0 auto!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px!important;margin:0!important;align-items:stretch!important}
+html.ps-native-compact #captureScreen .capture-step[data-page="1"] #takePhoto{grid-column:1/-1;grid-row:1;min-height:64px!important;font-size:20px!important;font-weight:700!important;width:100%!important}
+html.ps-native-compact #captureScreen .capture-step[data-page="1"] #retakePhoto{min-height:48px!important}
+html.ps-native-compact #captureScreen .capture-step[data-page="1"] .step-footer{position:static!important;flex:0 0 auto!important;margin:0!important;padding:0!important}
+html.ps-native-compact #captureScreen .capture-step[data-page="1"] .step-footer .button{min-height:48px!important}
+html.ps-native-compact #captureScreen:has(.capture-step[data-page="1"]:not(.hidden)) .capture-recovery{flex:0 0 auto!important;margin:0!important;padding:4px 8px!important;font-size:11px!important;line-height:1.2!important}
+html.ps-native-compact #captureScreen:has(.capture-step[data-page="1"]:not(.hidden)) .capture-recovery small{margin:2px 0!important}
+html.ps-native-compact #captureScreen:has(.capture-step[data-page="1"]:not(.hidden)) .capture-recovery .button{min-height:32px!important;padding:3px 8px!important;font-size:11px!important}
+html.ps-native-compact #captureScreen:has(.capture-step[data-page="1"]:not(.hidden)) .queued-banner{flex:0 0 auto!important}
+html.ps-native-compact #captureScreen .capture-step[data-page="1"] #photoEditor:not(.hidden){flex:1 1 0!important;min-height:0!important;overflow:auto!important;overscroll-behavior:contain;align-content:start!important}
+/* The main shutter remains visible even on narrow or unusually short screens. */
+@media(max-height:380px){html.ps-native-compact #captureScreen .capture-step[data-page="1"] #takePhoto{min-height:52px!important;font-size:17px!important}html.ps-native-compact #captureScreen .capture-step[data-page="1"] .step-footer .button{min-height:44px!important}}
+/* Recovery settings belong to the customer step; keep the live status and queue warning visible. */
+html.ps-native-compact #captureScreen:has(.capture-step[data-page="1"]:not(.hidden)) #captureRecoveryBox>label,
+html.ps-native-compact #captureScreen:has(.capture-step[data-page="1"]:not(.hidden)) #captureDiscard{display:none!important}
+html.ps-native-compact #captureScreen:has(.capture-step[data-page="1"]:not(.hidden)) #captureRecoveryBox:not(:has(small:not(:empty))){display:none!important}
+@media (orientation:landscape) and (min-width:560px){
+ html.ps-native-compact #captureScreen .capture-step[data-page="1"]:not(.hidden):has(#cameraPanel:not(.hidden)){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(185px,.43fr);grid-template-rows:auto minmax(0,1fr) auto;gap:4px!important}
+ html.ps-native-compact #captureScreen .capture-step[data-page="1"]:has(#cameraPanel:not(.hidden))>.step-heading{grid-column:1/-1;grid-row:1}
+ html.ps-native-compact #captureScreen .capture-step[data-page="1"]:has(#cameraPanel:not(.hidden))>#cameraPanel{grid-column:1;grid-row:2;height:100%!important}
+ html.ps-native-compact #captureScreen .capture-step[data-page="1"]:has(#cameraPanel:not(.hidden))>.camera-buttons{grid-column:2;grid-row:2;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-content:center!important;align-self:stretch!important}
+ html.ps-native-compact #captureScreen .capture-step[data-page="1"]:has(#cameraPanel:not(.hidden))>.step-footer{grid-column:1/-1;grid-row:3}
+}
+@media (orientation:portrait) and (max-width:599px){
+ html.ps-native-compact #captureScreen .capture-step[data-page="1"] #photoEditor:not(.hidden){gap:4px 6px!important;padding:5px!important}
+ html.ps-native-compact #captureScreen .capture-step[data-page="1"] .editor-controls{gap:0!important}
+ html.ps-native-compact #captureScreen .capture-step[data-page="1"] .control-group{padding:0!important;margin:0!important}
+ html.ps-native-compact #captureScreen .capture-step[data-page="1"] .control-group label{font-size:11px!important;line-height:1.1!important}
+ html.ps-native-compact #captureScreen .capture-step[data-page="1"] .editor-controls input[type=range]{margin:0!important}
+ html.ps-native-compact #captureScreen .capture-step[data-page="1"] #tabletCompare canvas{max-height:60px!important}
+}
+@media (orientation:landscape) and (min-width:560px){
+ html.ps-native-compact #captureScreen .capture-step[data-page="1"]:has(#cameraPanel:not(.hidden))>.camera-buttons{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px!important}
+ html.ps-native-compact #captureScreen .capture-step[data-page="1"]:has(#cameraPanel:not(.hidden))>.camera-buttons>.button:not(#takePhoto),html.ps-native-compact #captureScreen .capture-step[data-page="1"]:has(#cameraPanel:not(.hidden))>.camera-buttons>.upload-label{font-size:12px!important;padding:4px!important;min-width:0!important}
+}
+html.ps-native-compact #captureScreen .capture-step[data-page="1"] #photoEditor .editor-hint{margin:0!important;padding:0!important}
+html.ps-native-compact #captureScreen .capture-step[data-page="1"] #photoEditor:not(.hidden){padding:4px!important;gap:3px 6px!important}

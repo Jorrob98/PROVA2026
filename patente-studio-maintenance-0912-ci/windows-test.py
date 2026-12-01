@@ -5,7 +5,7 @@ WORK=D/'work'
 WORK.mkdir(exist_ok=True)
 info=json.loads((D/'delta-info.json').read_text())
 OLD_SHA='65b0911d9b0df8abc8817405f8f2e1d1d11f3d70839094fb92b4684e450a82fe'
-NEW_SHA='8915ca50cfc8380ba7f60ab9fba035a468bcb3b8d4af495ec584011c00b09e6e'
+NEW_SHA='5a984c6200867f8ec7aab0d9b8bd04eee5975d33f4ee71127c2c91ece9c6cfb9'
 NAME='PatenteStudio-Originale-LAN-0.9.12-Windows.exe'
 def sha(b):return hashlib.sha256(b).hexdigest()
 def patch(old,packed,expected):
@@ -173,7 +173,14 @@ try:
         if not p.exists():return False
         m=json.loads((backup/p.read_text()).read_text())
         return m if len(m['objects'])>=4 else False
-    snap=wait(backup_complete,'automatic backup on Windows',50)
+    try: snap=wait(backup_complete,'automatic backup on Windows',50)
+    except Exception:
+        try: report['backup_diagnostic']=request('/api/diagnostics',token,{})['document_backup']
+        except Exception as err: report['backup_diagnostic_error']=str(err)
+        report['backup_folder_present']=backup.is_dir()
+        report['backup_manifest_count']=len(list(backup.glob('snapshot-*.json')))
+        report['backup_jpeg_count']=len(list((backup/'objects').glob('*.jpg')))
+        raise
     restored=pathlib.Path(request('/api/backup/restore-local',token,{})['directory'])
     assert restored!=export and restored.parent==root
     for name,digest in snap['objects'].items():

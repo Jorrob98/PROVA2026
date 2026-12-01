@@ -651,3 +651,14 @@ s=s.replace('weakHair,engine:', 'weakHair:weakHair/N,engine:')
 p.write_text(s,encoding='utf-8')
 edit(root/'app/build.gradle',[("versionCode 9; versionName '1.0.8'","versionCode 10; versionName '1.0.9'")])
 print("Tablet 1.0.9 prepared")
+
+
+# Isolated layout-only hotfix from production 1.0.9. Keep experimental 1.0.11 outbox separate.
+import hashlib
+layout=(Path(__file__).parent/'photo-layout-portrait-landscape.css').read_bytes()
+assert hashlib.sha256(layout).hexdigest()=='73714864d3592aaf23d2fe30c14f5b1643a0f4d4733d75520d25575e448a79fc'
+with (assets/'tablet-capture.css').open('ab') as f:f.write(b'\n'+layout)
+edit(java/'MainActivity.java',[('PatenteStudioAndroid/1.0.9','PatenteStudioAndroid/1.0.12')])
+edit(java/'TabletUpdates.java',[('return "1.0.9";','return "1.0.12";')])
+edit(root/'app/build.gradle',[("versionCode 10; versionName '1.0.9'","versionCode 13; versionName '1.0.12'")])
+print("Tablet layout-only hotfix 1.0.12, benchmarked CSS verified")

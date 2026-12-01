@@ -1,0 +1,34 @@
+name: Patente Studio maintenance 0.9.10 Windows test
+on:
+  push:
+    branches: [patente-studio-maintenance-0910-ci]
+    paths: ['.github/workflows/patente-studio-maintenance-0910.yml','patente-studio-maintenance-ci/windows-test.py']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate exact Windows production maintenance update and rollback on scratch profiles
+        run: python patente-studio-maintenance-ci/windows-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maintenance-0910-report
+          path: patente-studio-maintenance-ci/windows-report.json
+      - name: Store verified executable on staging branch only
+        if: success()
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p patente-studio-maintenance-ci/verified
+          cp patente-studio-maintenance-ci/work/PatenteStudio-Originale-LAN-0.9.10-Windows.exe patente-studio-maintenance-ci/verified/
+          git add -f patente-studio-maintenance-ci/windows-report.json patente-studio-maintenance-ci/verified/PatenteStudio-Originale-LAN-0.9.10-Windows.exe
+          git commit -m "Verified production maintenance 0.9.10 Windows executable and report"
+          git push origin HEAD:patente-studio-maintenance-0910-ci

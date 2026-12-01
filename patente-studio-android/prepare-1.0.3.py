@@ -776,3 +776,14 @@ engine.advanced=async function(src,face,profile,onStatus){
 assert hashlib.sha256(s.encode('utf-8')).hexdigest()=='51f699356d7d94300a3886ae46df3f19ef3b4474a52bc0e65534d9b98e5fe479','Debug asset differs from the tested code'
 p.write_text(s,encoding='utf-8')
 print("1.0.13 maintenance: detector compatibility, safe result cleanup and single-flight guard")
+
+
+# Passive camera framing guide, candidate 1.0.13. No change to native camera controls or saved photos.
+p=assets/'photo-background.js'
+s=p.read_text(encoding='utf-8')
+guide=(Path(__file__).parent/'photo-live-guide.js').read_text(encoding='utf-8')
+assert hashlib.sha256(guide.encode('utf-8')).hexdigest()=='5a9c708160e56965cf8b3fa79a38f03dd4fd43eb77fe4cd28dce86370ce43b1a'
+photo_once('engine.psTablet108=true;',guide+'\nengine.psTablet108=true;\ntry{psInstallLiveGuide();}catch(_){}')
+assert hashlib.sha256(s.encode('utf-8')).hexdigest()=='c53dd5eca4831f25bf9b2d6e0f98f6a41ef7cf909e59515367b3ae6900c64697','Live guidance asset differs from the tested code'
+p.write_text(s,encoding='utf-8')
+print("Tablet 1.0.13 passive live framing guide")

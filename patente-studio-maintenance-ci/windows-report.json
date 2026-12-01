@@ -1,0 +1,17 @@
+{
+  "candidate_sha256": "26461bfbe5445a4248632fef1e49ed245ce52caba225f781d0f89402e3bf9f72",
+  "candidate_size": 43712000,
+  "checks": {
+    "original_092_capture_and_qr": true,
+    "actual_signed_in_app_update_and_edge_restart": true,
+    "configuration_archive_images_and_legacy_tablet_pin_preserved": true,
+    "previous_executable_preserved_no_duplicate_update": true,
+    "production_editor_save_after_update": true,
+    "duplicate_instance_prevented": true,
+    "reopen_after_forced_exit": true,
+    "missing_readiness_directory_real_windows": true,
+    "preflight_failure_keeps_and_reopens_original": true,
+    "actual_windows_failed_start_rollback": true
+  },
+  "passed": true
+}

@@ -1,0 +1,34 @@
+name: Patente Studio preview r2 Windows test
+on:
+  push:
+    branches: [patente-studio-preview-r2-ci]
+    paths: ['.github/workflows/patente-studio-preview-r2.yml','patente-studio-preview-r2-ci/windows-test.py']
+permissions:
+  contents: write
+jobs:
+  preview:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate exact Windows binaries and parallel Stable and Preview
+        run: python patente-studio-preview-r2-ci/windows-test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preview-r2-report
+          path: patente-studio-preview-r2-ci/windows-report.json
+      - name: Store verified executable on staging branch only
+        if: success()
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p patente-studio-preview-r2-ci/verified
+          cp patente-studio-preview-r2-ci/work/PatenteStudio-Anteprima-0.9.9-r2-Windows.exe patente-studio-preview-r2-ci/verified/
+          git add -f patente-studio-preview-r2-ci/windows-report.json patente-studio-preview-r2-ci/verified/PatenteStudio-Anteprima-0.9.9-r2-Windows.exe
+          git commit -m "Verified isolated preview r2 Windows executable and report"
+          git push origin HEAD:patente-studio-preview-r2-ci

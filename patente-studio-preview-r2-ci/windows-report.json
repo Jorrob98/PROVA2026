@@ -1,0 +1,19 @@
+{
+  "candidate_sha256": "3a95011dbefe8afe0c9c2a0342a1cf428121be65f870765025ac8c085d188235",
+  "candidate_size": 44140544,
+  "source_manifest_sha256": "3e0aeece644e746f37ab63f8d18c4aca6e679f50c2b753ea3fd3230eeba1eb84",
+  "checks": {
+    "preview_fictitious_folder_only": true,
+    "manifest_channel_isolation": true,
+    "windows_rollback_on_failed_start": true,
+    "windows_edge_startup": true,
+    "windows_install_and_restart": true,
+    "signature_and_payload_verified": true,
+    "parallel_stable_preview": true,
+    "duplicate_instance_rejected": true,
+    "preview_reopened_after_forced_exit": true,
+    "signed_r1_repair_with_stable_open": true,
+    "stable_exe_and_config_unchanged": true
+  },
+  "passed": true
+}

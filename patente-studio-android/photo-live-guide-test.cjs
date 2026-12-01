@@ -14,7 +14,7 @@ function context(){let busy=false,det=ready,calls=0,timers=new Map(),seq=0,event
  await t('pause cancels and restores',async()=>{c.video.paused=true;c.events.pause();assert.equal(c.label.textContent,'ORIG');assert.equal(c.timers.size,0)});
  await t('resume and orientation reset',async()=>{c.video.paused=false;c.events.playing();await c.tick();await c.tick();assert.match(c.label.textContent,/corretta/);c.events.resize();assert.equal(c.label.textContent,'INQUADRA IL VISO');assert.equal(c.timers.size,1)});
  await t('hidden page cancels',async()=>{c.page.hidden=true;c.obs[0]();assert.equal(c.timers.size,0);assert.equal(c.label.textContent,'ORIG')});
- await t('stale result ignored after stop',async()=>{c.page.hidden=false;c.obs[0]();let resolve;c.det=()=>new Promise(r=>resolve=r);let job=c.tick();c.video.paused=true;c.events.pause();resolve(ready);await job;assert.equal(c.label.textContent,'ORIG');assert.equal(c.timers.size,0)});
+ await t('stale result ignored after stop',async()=>{c.page.hidden=false;c.obs[0]();let resolve;c.det=()=>new Promise(r=>resolve=r);let job=c.tick();await Promise.resolve();await Promise.resolve();c.video.paused=true;c.events.pause();resolve(ready);await job;assert.equal(c.label.textContent,'ORIG');assert.equal(c.timers.size,0)});
  await t('model failure is nonblocking',async()=>{c.video.paused=false;c.events.playing();c.det=()=>{throw Error('model')};await c.tick();assert.equal(c.label.textContent,'INQUADRA IL VISO');assert.equal(c.timers.size,1)});
  await t('background tab no work',async()=>{c.doc.hidden=true;c.docEvents.visibilitychange();assert.equal(c.timers.size,0)});
  console.log('TOTAL',n);assert.equal(n,19)})().catch(e=>{console.error(e);process.exit(1)});

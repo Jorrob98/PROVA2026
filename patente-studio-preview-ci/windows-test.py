@@ -57,7 +57,7 @@ def health(version):
     return h if h['version']==version and h.get('desktop_window_ready') else None
 def cfg(root):return json.loads((root/'config.json').read_text())
 def stop(path):
-    script="$p='"+str(path).replace("'","''")+"'; Get-Process -Name PatenteStudio -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $p } | Stop-Process -Force -ErrorAction SilentlyContinue"
+    script="$p='"+str(path).replace("'","''")+"'; Get-Process -Name PatenteStudio -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $p } | Stop-Process -Force -ErrorAction SilentlyContinue; if (Get-Process -Name PatenteStudio -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $p }) { exit 1 }; exit 0"
     subprocess.run(['powershell','-NoProfile','-Command',script],check=True)
     time.sleep(2)
 def launch(path,e):return subprocess.Popen([str(path)],env=e,cwd=str(WORK))

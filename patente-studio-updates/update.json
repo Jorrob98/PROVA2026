@@ -1,8 +1,8 @@
 {
-  "version": "0.9.2",
-  "file": "PatenteStudio-Originale-LAN-0.9.2-Windows.exe",
-  "sha256": "cfd2b2443503b0230d0f48ac3fb7a63c4232db5ec6f920c6c43bddd5d438f679",
-  "notes": "Diagnostica nascosta in modalita essenziale, accessibile in modalita avanzata. Grafica e motore fotografico invariati.",
-  "url": "https://raw.githubusercontent.com/Jorrob98/PROVA2026/main/patente-studio-updates/PatenteStudio-Originale-LAN-0.9.2-Windows.exe",
-  "signature": "+zJ5Nrf9Fw2/1o4yqGKPrFQEHcoRfjF6mo4uQ1GN4yP3CSDc9J2jmsB+uOxdXGV/NlwOKFgsVhk0p5OlYTOtDA=="
+  "version": "0.9.10",
+  "file": "PatenteStudio-Originale-LAN-0.9.10-Windows.exe",
+  "sha256": "26461bfbe5445a4248632fef1e49ed245ce52caba225f781d0f89402e3bf9f72",
+  "notes": "Manutenzione della versione operativa: correzione conferma avvio, doppia istanza, conflitti porte, installazione sicura e rollback. Archivio, grafica, motore foto e protocollo tablet invariati. Nuova rete agenzia non attivata.",
+  "url": "https://raw.githubusercontent.com/Jorrob98/PROVA2026/main/patente-studio-updates/PatenteStudio-Originale-LAN-0.9.10-Windows.exe",
+  "signature": "CNJ9SeH6j7oBntMlOdhYqqCtuDFxoRMXdBeRAgqhSs4xPjRoWpSGI7Qxrv4eLjhzgzH+5K+LyUirTW3zCYNYAg=="
 }

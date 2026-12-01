@@ -160,10 +160,10 @@ try:
         page.locator('#psLocalInstallUpdate').wait_for(state='visible')
         page.locator('#psLocalInstallUpdate').click()
         page.locator('#ps-update-overlay').wait_for(state='visible')
-        page.wait_for_function("document.querySelector('#ps-update-overlay progress').value===37")
+        wait(lambda:page.locator('#ps-update-overlay progress').evaluate('e=>e.value')==37,'visible 37 percent',10)
         page.locator('#ps45-sidenav [data-key=dashboard]').click()
         assert page.locator('#ps-update-overlay').is_visible()
-        page.wait_for_function("document.querySelector('#ps-update-overlay progress').value===100")
+        wait(lambda:page.locator('#ps-update-overlay progress').evaluate('e=>e.value')==100,'visible 100 percent',10)
         checks['update_progress_overlay_visible_on_navigation']=True
         browser.close()
     stop_wait(target)

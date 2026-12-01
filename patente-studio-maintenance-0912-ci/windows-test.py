@@ -181,6 +181,9 @@ try:
         report['backup_manifest_count']=len(list(backup.glob('snapshot-*.json')))
         report['backup_jpeg_count']=len(list((backup/'objects').glob('*.jpg')))
         raise
+    # Close and reopen the desktop backend explicitly after closing the
+    # separate headless Edge instance, then restore the already created backup.
+    stop_wait(target);launch(target,env);wait(lambda:health('0.9.12'),'desktop restart before backup restore')
     restored=pathlib.Path(request('/api/backup/restore-local',token,{})['directory'])
     assert restored!=export and restored.parent==root
     for name,digest in snap['objects'].items():
@@ -200,6 +203,7 @@ try:
         assert queued.get('count')==1,queued
         assert len(list(export.glob('*.jpg')))==6
         ctx.close()
+        stop_wait(target);launch(target,env);wait(lambda:health('0.9.12'),'desktop restart before recovering durable editor submission')
         ctx=pw.chromium.launch_persistent_context(profile_dir,channel='msedge',headless=True,viewport={'width':1280,'height':850})
         page=ctx.pages[0]
         page.goto('http://127.0.0.1:18885/?pswin=ci-browser-test#admin='+token,wait_until='domcontentloaded')

@@ -722,3 +722,20 @@ edit(java/'MainActivity.java',[('PatenteStudioAndroid/1.0.12','PatenteStudioAndr
 edit(java/'TabletUpdates.java',[('return "1.0.12";','return "1.0.13";')])
 edit(root/'app/build.gradle',[("versionCode 13; versionName '1.0.12'","versionCode 14; versionName '1.0.13'")])
 print("Tablet 1.0.13 candidate: tested photographic adapter, stable layout preserved")
+
+
+# Additional full-resolution and adversarial regression fixes, same unpublished 1.0.13.
+p=assets/'photo-background.js'
+s=p.read_text(encoding='utf-8')
+photo_once('let faceN=0,faceOverlap=0,personN=0,removed=0,uncertain=0,weakHair=0;', 'let faceN=0,faceOverlap=0,personN=0,removed=0,uncertain=0,weakHair=0,conflicts=0;')
+photo_once('if(face>.5){faceN++;','if(bg>.85&&Math.max(hair,skin,face,cloth,other)>.5)conflicts++;\n  if(face>.5){faceN++;')
+photo_once('if(faceN/N<.005||personN/N<.04||faceOverlap/faceN<.5)',"if(conflicts/N>.005)throw Error('Maschere AI contraddittorie: conserva l’originale e riprova.');\n if(faceN/N<.005||personN/N<.04||faceOverlap/faceN<.5)")
+photo_once('if(f.w>=.34&&f.h>=.35)return null;',"""if(Math.abs((W/H)/(260/315)-1)>.01)throw Error('Formato del ritaglio non valido.');
+ if(f.w>=.34&&f.h>=.35){
+  if(Math.min(f.x,f.y,1-f.x-f.w,1-f.y-f.h)<.015)throw Error('Volto troppo vicino al bordo: correggi il ritaglio.');
+  return null;
+ }""")
+photo_once("if(!src||!face)throw Error('Verifica prima che il volto sia rilevato e il ritaglio corretto.');","if(!src||!Number.isInteger(src.width)||!Number.isInteger(src.height)||src.width<1||src.height<1||src.width*src.height>2000000||Math.abs((src.width/src.height)/(260/315)-1)>.01)throw Error('Formato del ritaglio non valido.');")
+assert hashlib.sha256(s.encode('utf-8')).hexdigest()=='fd8febbfce64736fda6ac8194ca42e4ed7752b604311e226076ae790004b69f2'
+p.write_text(s,encoding='utf-8')
+print("Additional 1.0.13 full-resolution adversarial guards")

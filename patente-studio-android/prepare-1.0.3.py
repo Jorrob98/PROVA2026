@@ -787,3 +787,24 @@ photo_once('engine.psTablet108=true;',guide+'\nengine.psTablet108=true;\ntry{psI
 assert hashlib.sha256(s.encode('utf-8')).hexdigest()=='c53dd5eca4831f25bf9b2d6e0f98f6a41ef7cf909e59515367b3ae6900c64697','Live guidance asset differs from the tested code'
 p.write_text(s,encoding='utf-8')
 print("Tablet 1.0.13 passive live framing guide")
+
+
+# 1.0.13 maintenance: protected fine edges, bounded AI retry, shutter and detector concurrency.
+p=assets/'photo-background.js'
+s=p.read_text(encoding='utf-8')
+photo_once('hair>=.10||skin>=.14||face>=.08','hair>=.06||skin>=.10||face>=.06')
+photo_once('const r=segmentChecked(model,src);let frame;\n try{frame=planFrame(src.width,src.height,face,r);if(!frame)return improved(src,r,face);}finally{releaseResult(r);}', '''const initial=psWithSegment(model,src,r=>{const frame=planFrame(src.width,src.height,face,r);return frame?{frame}:{output:improved(src,r,face)};},onStatus);
+ if(initial.output)return initial.output;
+ const frame=initial.frame;''')
+photo_once('const rr=segmentChecked(model,c);try{return improved(c,rr,checked);}finally{releaseResult(rr);}', 'return psWithSegment(model,c,r=>improved(c,r,checked),onStatus);')
+photo_once('let inFlight=false;', '''let inFlight=false;
+if(typeof engine.detectFace==='function'){
+ const rawDetect=engine.detectFace.bind(engine);let detectorTail=Promise.resolve();
+ engine.detectFace=function(...args){const result=detectorTail.then(()=>rawDetect(...args));detectorTail=result.then(()=>{},()=>{});return result;};
+}''')
+safety=(Path(__file__).parent/'photo-safety-113.js').read_text(encoding='utf-8')
+assert hashlib.sha256(safety.encode('utf-8')).hexdigest()=='ca1c29a698f5a5ee608bf41bd526865028bf22ed8bf28acdca3bbb59096ccecd'
+photo_once('engine.psTablet108=true;',safety+'\nengine.psTablet108=true;\ntry{psInstallShutterGuard();}catch(_){}')
+assert hashlib.sha256(s.encode('utf-8')).hexdigest()=='e3c377c8831600828decbee176727865944b7f0d1a211a2365485cace52da5f5'
+p.write_text(s,encoding='utf-8')
+print("Tablet 1.0.13 safety maintenance: protected edges, retry and shutter guard")

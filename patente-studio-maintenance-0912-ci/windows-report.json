@@ -1,0 +1,80 @@
+{
+  "candidate_sha256": "5a984c6200867f8ec7aab0d9b8bd04eee5975d33f4ee71127c2c91ece9c6cfb9",
+  "candidate_size": 43789312,
+  "checks": {
+    "original_0911_capture_and_qr": true,
+    "actual_signed_in_app_update_and_edge_restart": true,
+    "configuration_archive_images_and_legacy_tablet_pin_preserved": true,
+    "previous_executable_preserved_no_duplicate_update": true,
+    "production_editor_save_after_update": true,
+    "duplicate_instance_prevented": true,
+    "reopen_after_forced_exit": true,
+    "archive_integrity_full_jpeg_decode": true,
+    "local_previous_archive_backup": true,
+    "actual_edge_desktop_route": true,
+    "offline_ai_inference_two_real_photos_six_variants": true,
+    "update_progress_overlay_visible_on_navigation": true,
+    "automatic_document_backup_and_non_destructive_restore": true,
+    "real_edge_persistent_encrypted_editor_retry_without_duplicates": true,
+    "missing_readiness_directory_real_windows": true,
+    "preflight_failure_keeps_and_reopens_original": true,
+    "actual_windows_failed_start_rollback": true
+  },
+  "passed": true,
+  "photo_results": [
+    {
+      "name": "nasa-astronaut-original",
+      "faces": 1,
+      "engine": "ai",
+      "removed": 0.3733557995163974,
+      "bytes": 20748,
+      "width": 260,
+      "height": 315
+    },
+    {
+      "name": "nasa-astronaut-shadow",
+      "faces": 1,
+      "engine": "ai",
+      "removed": 0.4184552246881799,
+      "bytes": 18133,
+      "width": 260,
+      "height": 315
+    },
+    {
+      "name": "nasa-astronaut-bright",
+      "faces": 1,
+      "engine": "ai",
+      "removed": 0.3806088005458687,
+      "bytes": 22107,
+      "width": 260,
+      "height": 315
+    },
+    {
+      "name": "us-navy-hopper-original",
+      "faces": 1,
+      "engine": "ai",
+      "removed": 0.3979893861476353,
+      "bytes": 23014,
+      "width": 260,
+      "height": 315
+    },
+    {
+      "name": "us-navy-hopper-shadow",
+      "faces": 1,
+      "engine": "ai",
+      "removed": 0.39610618975796363,
+      "bytes": 20319,
+      "width": 260,
+      "height": 315
+    },
+    {
+      "name": "us-navy-hopper-bright",
+      "faces": 1,
+      "engine": "ai",
+      "removed": 0.3968745124374669,
+      "bytes": 25125,
+      "width": 260,
+      "height": 315
+    }
+  ]
+}

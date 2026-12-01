@@ -6,6 +6,9 @@ on:
       - 'patente-studio-android/prepare-1.0.3.py'
       - 'patente-studio-android/photo-layout-portrait-landscape.css'
       - 'patente-studio-android/photo-frame-113.js'
+      - 'patente-studio-android/photo-live-guide.js'
+      - 'patente-studio-android/photo-live-guide-test.cjs'
+      - 'patente-studio-android/photo-debug-test.cjs'
       - '.github/workflows/patente-studio-android-103.yml'
 permissions:
   contents: read
@@ -29,6 +32,8 @@ jobs:
           unzip -q /tmp/psandroid/source.zip -d /tmp/psandroid
           python3 patente-studio-android/prepare-1.0.2.py /tmp/psandroid
           python3 patente-studio-android/prepare-1.0.3.py /tmp/psandroid
+          node patente-studio-android/photo-debug-test.cjs /tmp/psandroid/app/src/main/assets/photo-background.js
+          node patente-studio-android/photo-live-guide-test.cjs /tmp/psandroid/app/src/main/assets/photo-background.js
           export ANDROID_HOME=/usr/local/lib/android/sdk
           cd /tmp/psandroid
           gradle :app:assembleRelease :app:lintRelease --no-daemon || { cat app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt app/build/reports/lint-results-release.txt 2>/dev/null || true; exit 1; }

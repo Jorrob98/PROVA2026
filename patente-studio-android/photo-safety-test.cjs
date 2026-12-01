@@ -1,0 +1,21 @@
+// Real generated asset; synthetic masks and an in-memory Canvas; no real inference.
+const fs=require('fs'),assert=require('node:assert/strict');
+const code=fs.readFileSync(process.argv[2],'utf8');
+function canvas(w=16,h=20,pixels){let data=pixels?new Uint8ClampedArray(pixels):new Uint8ClampedArray(w*h*4);const c={width:w,height:h};c.getContext=()=>({drawImage(src){data=new Uint8ClampedArray(src.getContext().getImageData().data)},getImageData(){return {data:new Uint8ClampedArray(data)}},createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}},putImageData(im){data=new Uint8ClampedArray(im.data)}});return c;}
+const engine={advanced(){},segmenter(){},detectFace(){}};const window={PSLocalPhoto:engine};window.top=window;const document={getElementById:id=>id==='photoEditor'?{}:null,createElement:()=>canvas()};
+const f=new Function('window','document',code.replace('engine.psTablet108=true;','window.test={improved,psWithSegment,psShutterGate};engine.psTablet108=true;'));f(window,document);
+const {improved,psWithSegment,psShutterGate}=window.test;
+const face={x:.25,y:.25,w:.5,h:.4};let rng=93671;function rand(){rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng/4294967296;}
+function make(w,h,invalid=false){const N=w*h,data=new Uint8ClampedArray(N*4),a=Array.from({length:6},()=>new Float32Array(N)),protectedIndices=[];const background=[25+Math.floor(rand()*150),50+Math.floor(rand()*160),20+Math.floor(rand()*180)];
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=y*w+x,k=i*4,xx=(x+.5)/w,yy=(y+.5)/h;let kind=xx>=.25&&xx<=.75&&yy>=.25&&yy<=.65?3:yy>.65&&xx>.23&&xx<.77?4:0;let hair=kind===0&&yy>=.15&&yy<.25&&xx>.25&&xx<.75;let ear=kind===0&&yy>.34&&yy<.55&&(xx>.17&&xx<.25||xx>.75&&xx<.83);if(hair){a[0][i]=.92;a[1][i]=.08;}else if(ear){a[0][i]=.88;a[2][i]=.12;}else a[kind][i]=1;
+ if(kind||hair||ear)protectedIndices.push(i);for(let j=0;j<3;j++)data[k+j]=kind||hair||ear?30+Math.floor(rand()*180):background[j];data[k+3]=255;}
+ if(invalid)a[0][Math.floor(N/2)]=NaN;
+ let closed=0;return {src:canvas(w,h,data),data,protectedIndices,mask:{confidenceMasks:a.map(d=>({width:w,height:h,getAsFloat32Array:()=>d})),close(){closed++},get closed(){return closed}}};}
+let valid=0,rejected=0;const start=Date.now();const count=Number(process.env.CASES||100000);
+for(let i=0;i<count;i++){const invalid=i%5===0,{src,data,protectedIndices,mask}=make(16,20,invalid);if(invalid){assert.throws(()=>improved(src,mask,face),/Confidenza AI non valida/);rejected++;continue;}
+ const r=improved(src,mask,face),out=r.canvas.getContext().getImageData().data;for(const j of protectedIndices)for(let k=0;k<4;k++)assert.equal(out[4*j+k],data[4*j+k]);for(let k=0;k<3;k++)assert.equal(out[k],255);assert.deepEqual(src.getContext().getImageData().data,data);valid++;}
+let full=0;for(let i=0;i<8;i++){const {src,data,protectedIndices,mask}=make(780,945);const out=improved(src,mask,face).canvas.getContext().getImageData().data;for(const j of protectedIndices)for(let k=0;k<4;k++)assert.equal(out[4*j+k],data[4*j+k]);assert.deepEqual(src.getContext().getImageData().data,data);full++;}
+for(let i=0;i<10000;i++){const gate=psShutterGate(),stream={},newStream={};assert.equal(gate.allow(i,stream),true);assert.equal(gate.allow(i+100,stream),false);assert.equal(gate.allow(i+2499,stream),false);assert.equal(gate.allow(i+2500,stream),true);assert.equal(gate.allow(i+2501,newStream),true);gate.reset();assert.equal(gate.allow(i+2502,newStream),true);assert.equal(gate.allow(i+2503,null),false);}
+const good=make(16,20).mask,bad=make(16,20,true).mask;let calls=0,status=0;let r=psWithSegment({segment(){return ++calls===1?bad:good}},null,m=>improved(make(16,20).src,m,face),()=>status++);assert.equal(r.engine,'ai');assert.equal(calls,2);assert.equal(status,1);assert.equal(bad.closed,1);assert.equal(good.closed,1);
+let bad1=make(16,20,true).mask,bad2=make(16,20,true).mask;calls=0;assert.throws(()=>psWithSegment({segment(){return ++calls===1?bad1:bad2}},null,m=>improved(make(16,20).src,m,face),()=>{}),/due tentativi/);assert.equal(calls,2);assert.equal(bad1.closed,1);assert.equal(bad2.closed,1);
+console.log(JSON.stringify({valid,rejected,full,shutterCycles:10000,retryTests:2,elapsedMs:Date.now()-start}));

@@ -1,0 +1,10 @@
+{
+  "channel": "patente-studio-pc-preview-v1",
+  "version": "0.9.9",
+  "revision": 2,
+  "file": "PatenteStudio-Anteprima-0.9.9-r2-Windows.exe",
+  "sha256": "3a95011dbefe8afe0c9c2a0342a1cf428121be65f870765025ac8c085d188235",
+  "notes": "Test locale aggiornamento r1-r2",
+  "url": "http://127.0.0.1:19099/PatenteStudio-Anteprima-0.9.9-r2-Windows.exe",
+  "signature": "G+Qv3jtRl1zX1Ikw8SRH0PmvNV0bJvd4RS7asa09z+XozamB7w2mpbqkjYFaU7kFFLpKspk7I8NT/XXE5rlYCg=="
+}

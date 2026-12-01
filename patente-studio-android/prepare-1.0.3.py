@@ -839,3 +839,17 @@ edit(java/'TabletUpdates.java',[('private void install(){if(pending==null||!pend
  }
  private void installVerifiedIdle(){if(closed||pending==null||!pending.isFile())return;''')])
 print("Tablet 1.0.13 update install guard, including permission resume")
+
+
+# 1.0.13: fix unreachable weak-hair diagnostic; gently preserve faint hair evidence.
+# Reuse pixel-state array for the flood fill, saving one byte per image pixel.
+p=assets/'photo-background.js'
+s=p.read_text(encoding='utf-8')
+photo_once('  // Do not brighten subject pixels, including light jackets and collars.','  // Diagnostic: fraction of pixels with weak hair evidence, counted before protection.\n  if(hair>=.03&&hair<.12)weakHair++;\n  // Do not brighten subject pixels, including light jackets and collars.')
+photo_once('  if(hair>.06){weakHair++;strength[i]*=1-smooth((hair-.06)/.06);}','  if(hair>.03)strength[i]*=1-smooth((hair-.03)/.03);')
+photo_once(' const reachable=new Uint8Array(N),queue=new Int32Array(N);let start=0,end=0;\n function add(i){if(!reachable[i]&&!protect[i]&&strength[i]>.02){reachable[i]=1;queue[end++]=i;}}',' // Reuse the pixel-state array: 0=unvisited, 1=protected, 2=reachable background.\n const queue=new Int32Array(N);let start=0,end=0;\n function add(i){if(protect[i]===0&&strength[i]>.02){protect[i]=2;queue[end++]=i;}}')
+photo_once('for(let i=0;i<N;i++)if(!reachable[i])strength[i]=0;','for(let i=0;i<N;i++)if(protect[i]!==2)strength[i]=0;')
+photo_once('if(protect[i]||!reachable[i])continue;','if(protect[i]!==2)continue;')
+assert hashlib.sha256(s.encode('utf-8')).hexdigest()=='c92036e2db2eef41f8e1b28fcaf8186f2e89bcbbf760483b03dde9e2619c17e7'
+p.write_text(s,encoding='utf-8')
+print("Tablet 1.0.13 weak-hair diagnostic and compact pixel-state buffer")

@@ -1,10 +1,11 @@
-name: Build Patente Studio Tablet 1.0.12 layout hotfix
+name: Build Patente Studio Tablet 1.0.13 photo candidate
 on:
   push:
-    branches: [patente-tablet-layout-1.0.12]
+    branches: [patente-tablet-photo-1.0.13]
     paths:
       - 'patente-studio-android/prepare-1.0.3.py'
       - 'patente-studio-android/photo-layout-portrait-landscape.css'
+      - 'patente-studio-android/photo-frame-113.js'
       - '.github/workflows/patente-studio-android-103.yml'
 permissions:
   contents: read

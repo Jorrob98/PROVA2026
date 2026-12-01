@@ -808,3 +808,34 @@ photo_once('engine.psTablet108=true;',safety+'\nengine.psTablet108=true;\ntry{ps
 assert hashlib.sha256(s.encode('utf-8')).hexdigest()=='e3c377c8831600828decbee176727865944b7f0d1a211a2365485cace52da5f5'
 p.write_text(s,encoding='utf-8')
 print("Tablet 1.0.13 safety maintenance: protected edges, retry and shutter guard")
+
+
+# Check the current capture state before checking and installing an update.
+idle=(Path(__file__).parent/'update-idle.js').read_bytes()
+assert hashlib.sha256(idle).hexdigest()=='5e59f1be7bb362b7105c995b26cd1cbcf6bb6cb6fade1e1e831d1e48def2dda0'
+(assets/'update-idle.js').write_bytes(idle)
+edit(java/'MainActivity.java',[
+ ('private void requestUpdate(){','''void whenIdleForUpdate(Runnable allowed){
+  if(!foreground||isFinishing())return;
+  if(active==null){allowed.run();return;}
+  final WebView w=web;final Pc pc=active;final int seq=generation;
+  if(w==null||!verified||!initialPageLoaded||!sameOrigin(w.getUrl(),pc)||chooser!=null||pendingCamera!=null){updateBlocked();return;}
+  final boolean[] done={false};
+  final Runnable timeout=()->{if(!done[0]){done[0]=true;if(foreground&&!isFinishing())updateBlocked();}};
+  monitor.postDelayed(timeout,2500);
+  try{w.evaluateJavascript(penAsset("update-idle.js"),value->{
+   if(done[0])return;done[0]=true;monitor.removeCallbacks(timeout);
+   if(!foreground||isFinishing())return;
+   if("true".equals(value)&&w==web&&pc==active&&seq==generation&&verified&&sameOrigin(w.getUrl(),pc)&&chooser==null&&pendingCamera==null)allowed.run();else updateBlocked();
+  });}catch(Exception e){monitor.removeCallbacks(timeout);timeout.run();}
+ }
+ private void updateBlocked(){new AlertDialog.Builder(this).setTitle("Aggiornamento sospeso").setMessage("Termina le acquisizioni, sincronizza la coda e torna alla schermata di un nuovo cliente. Riprova quando non ci sono pratiche aperte.").setPositiveButton("OK",null).show();}
+ private void requestUpdate(){'''),
+ ('setPositiveButton("Controlla",(d,w)->updates.check(false,()->foreground&&!isFinishing())).show();','setPositiveButton("Controlla",(d,w)->whenIdleForUpdate(()->updates.check(false,()->foreground&&!isFinishing()))).show();')
+])
+edit(java/'TabletUpdates.java',[('private void install(){if(pending==null||!pending.isFile())return;', '''private void install(){
+  if(pending==null||!pending.isFile())return;
+  if(a instanceof MainActivity)((MainActivity)a).whenIdleForUpdate(this::installVerifiedIdle);
+ }
+ private void installVerifiedIdle(){if(closed||pending==null||!pending.isFile())return;''')])
+print("Tablet 1.0.13 update install guard, including permission resume")

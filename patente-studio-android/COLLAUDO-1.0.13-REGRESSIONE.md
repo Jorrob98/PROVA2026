@@ -1,0 +1,13 @@
+# Tablet 1.0.13 — verifica aggiuntiva e correzioni
+Sorgente candidato iniziale estratto dal kit della build 46674373447, APK unsigned SHA256 2c5b2b3287db91e61fb32ffb38472d0d405ecd90571091c1ecf4a65b8f9d4628. Asset iniziale SHA256 69cb316167351ac6f1bb9c56f910134a7b0736c959243cb66a16dabbfbdae1ef; diff vs 1.0.12 solo photo-background.js e tre file versione. Contratto controllato sul sorgente PC 0.9.2: PSLocalPhoto.detectFace restituisce {count,face}, editor prepara canvas 780x945, riduzione finale 260x315, controllo revisione e reset conferma ICAO.
+## Regressioni scoperte e corrette
+Commit ccdc7a1012ac0e6391dca4fcf54ff8295b425160; asset corretto SHA256 fd8febbfce64736fda6ac8194ca42e4ed7752b604311e226076ae790004b69f2.
+- Rifiuto maschere con sovrapposizione contraddittoria tra alta confidenza sfondo e soggetto oltre lo 0,5% dei pixel; soglia prudenziale da verificare su inferenza reale.
+- Rifiuto volto già grande ma riquadro a meno dell'1,5% dai bordi.
+- Rifiuto rapporto larghezza/altezza errato (tolleranza relativa 1%); input massimo 2MP.
+- Rilevamento indipendente del volto anche se il primo rilevamento PC non ha restituito un box.
+## Test effettivi
+Node VM con canvas simulato in memoria, codice JS estratto dall'APK iniziale e patch byte-identica al codice generato atteso. 24/24 composizioni iniziali a 780x945 e 8/8 dopo patch; nessuna modifica al rettangolo facciale e all'originale. Dopo patch 6/6 casi anomali respinti: NaN, maschere nulle, maschere contraddittorie, volto grande a bordo, rapporto errato, rilevamento multiplo. Due ulteriori prove del flusso con modelli simulati: recupero senza box iniziale e formato errato respinto prima dell'inferenza, entrambe riuscite.
+Archivio JPEG dell'utente: 150 foto, 147 con un volto rilevato da OpenCV, 3 escluse; maschere proxy a 64x78 tramite GrabCut e geometria (NON MediaPipe, NON ground truth). Compositore JS corretto su 147 immagini a 260x315: 146 accettate, 1 rifiutata per separazione non affidabile, nessuna modifica al rettangolo facciale delle 146 e agli originali. Dati personali, firme e immagini non inclusi nel repository. Test pre-JPEG, nessuna certificazione estetica o ICAO.
+## Limiti
+Chromium blocca la navigazione con ERR_BLOCKED_BY_ADMINISTRATOR. Nessun dispositivo Android fisico o emulatore disponibile. Inferenza reale, precisione dei bordi e prestazioni su tablet non verificate. Soglie nuove necessitano validazione sul modello effettivo. Build aggiornata 46689324388: verificare conclusione e hash prima di considerare disponibile APK candidato; non firmare o distribuire automaticamente. Feed stabile 1.0.12 non modificato da queste operazioni.

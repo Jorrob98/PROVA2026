@@ -1,8 +1,8 @@
 {
-  "version": "0.9.11",
-  "file": "PatenteStudio-Originale-LAN-0.9.11-Windows.exe",
-  "sha256": "65b0911d9b0df8abc8817405f8f2e1d1d11f3d70839094fb92b4684e450a82fe",
-  "notes": "Manutenzione stabile: protezione archivio e salvataggi, gestione del riavvio, avanzamento aggiornamenti persistente, ritaglio piu sicuro, compressione JPEG, backup locale della configurazione e verifica integrita. Collaudo Windows completato. Motore AI e protocollo tablet originali; rete condivisa avanzata non attivata.",
-  "url": "https://raw.githubusercontent.com/Jorrob98/PROVA2026/main/patente-studio-updates/PatenteStudio-Originale-LAN-0.9.11-Windows.exe",
-  "signature": "kGihDP4nx/ebBp7CnPid6UdboKX0rYiYyHRrMDJbtD5EeCeSatCnccpwgPkUH+eEbmG3mfU72N7tSdxpkDBgBQ=="
+  "version": "0.9.12",
+  "file": "PatenteStudio-Originale-LAN-0.9.12-Windows.exe",
+  "sha256": "5a984c6200867f8ec7aab0d9b8bd04eee5975d33f4ee71127c2c91ece9c6cfb9",
+  "notes": "Manutenzione stabile: miglioramenti foto AI e controlli qualita, backup locale incrementale con ripristino separato, recupero cifrato coppie foto e firma, protezione cartella di destinazione. Archivio condiviso avanzato non attivato. Android invariato. Collaudo Windows completato.",
+  "url": "https://raw.githubusercontent.com/Jorrob98/PROVA2026/main/patente-studio-updates/PatenteStudio-Originale-LAN-0.9.12-Windows.exe",
+  "signature": "tL8izFN1LUF/A6FQ1osXU/NVBUvZuCxRfva9rDrp8z0pNUswWFr7hGcXGs3cer86jfiyENGzOqFwIAtMBNWRBg=="
 }

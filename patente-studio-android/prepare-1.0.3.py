@@ -662,3 +662,63 @@ edit(java/'MainActivity.java',[('PatenteStudioAndroid/1.0.9','PatenteStudioAndro
 edit(java/'TabletUpdates.java',[('return "1.0.9";','return "1.0.12";')])
 edit(root/'app/build.gradle',[("versionCode 10; versionName '1.0.9'","versionCode 13; versionName '1.0.12'")])
 print("Tablet layout-only hotfix 1.0.12, benchmarked CSS verified")
+
+# 1.0.13 candidate on isolated stable 1.0.12 base; no outbox or PC changes.
+# No production feed, PC, signature, or version changes.
+p=assets/'photo-background.js'
+s=p.read_text(encoding='utf-8')
+def photo_once(a,b):
+ global s
+ assert s.count(a)==1,a
+ s=s.replace(a,b,1)
+photo_once('function improved(src,result){','function validFace(f){return !!f&&[f.x,f.y,f.w,f.h].every(Number.isFinite)&&f.x>=0&&f.y>=0&&f.w>=.12&&f.h>=.15&&f.x+f.w<=1&&f.y+f.h<=1;}\nfunction improved(src,result,box){')
+photo_once('if(!w||!h||N>2000000||!result.confidenceMasks||result.confidenceMasks.length!==6)', 'if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||N>2000000||!validFace(box)||!result?.confidenceMasks||result.confidenceMasks.length!==6)')
+photo_once('''const maps=result.confidenceMasks.map(m=>({w:m.width,h:m.height,d:new Float32Array(m.getAsFloat32Array())}));
+ if(maps.some(m=>!m.w||!m.h||m.d.length!==m.w*m.h))throw Error('Maschera AI incompleta.');''', '''const maps=result.confidenceMasks.map(m=>{
+  if(!m||!Number.isInteger(m.width)||!Number.isInteger(m.height)||m.width<1||m.height<1||m.width*m.height>2000000)throw Error('Dimensione maschera non valida.');
+  const raw=m.getAsFloat32Array();if(raw.length!==m.width*m.height)throw Error('Maschera AI incompleta.');
+  for(const v of raw)if(!Number.isFinite(v)||v<-.00001||v>1.00001)throw Error('Confidenza AI non valida.');
+  return {w:m.width,h:m.height,d:new Float32Array(raw)};
+ });''')
+photo_once('let faceN=0,personN=0,removed=0,uncertain=0,weakHair=0;', '''let faceN=0,faceOverlap=0,personN=0,removed=0,uncertain=0,weakHair=0;
+ const left=box.x*w,right=(box.x+box.w)*w,top=box.y*h,bottom=(box.y+box.h)*h;
+ const center=(left+right)/2,cy=(top+bottom)/2,rx=(right-left)*.55,ry=(bottom-top)*.55;''')
+photo_once('if(face>.5)faceN++;','if(face>.5){faceN++;if(x+.5>=left&&x+.5<=right&&y+.5>=top&&y+.5<=bottom)faceOverlap++;}')
+photo_once('if(hair>=.12||skin>=.16||face>=.10||cloth>=.16||other>=.22)', 'if(((x+.5-center)/rx)**2+((y+.5-cy)/ry)**2<=1||hair>=.10||skin>=.14||face>=.08||cloth>=.13||other>=.18)')
+photo_once("if(faceN/N<.005||personN/N<.04)throw Error('Persona non rilevata con sufficiente affidabilità.');", """if(faceN/N<.005||personN/N<.04||faceOverlap/faceN<.5)throw Error('Volto e maschera AI non coerenti: conserva l’originale.');
+ // Only modify background reachable from the perimeter through confident background.
+ // Do not fill holes inside the person, even if the AI calls them background.
+ const reachable=new Uint8Array(N),queue=new Int32Array(N);let start=0,end=0;
+ function add(i){if(!reachable[i]&&!protect[i]&&strength[i]>.02){reachable[i]=1;queue[end++]=i;}}
+ for(let x=0;x<w;x++){add(x);add((h-1)*w+x);}
+ for(let y=0;y<h;y++){add(y*w);add(y*w+w-1);}
+ while(start<end){const i=queue[start++],x=i%w;if(x>0)add(i-1);if(x<w-1)add(i+1);if(i>=w)add(i-w);if(i<N-w)add(i+w);}
+ for(let i=0;i<N;i++)if(!reachable[i])strength[i]=0;""")
+photo_once('if(protect[i])continue;', 'if(protect[i]||!reachable[i])continue;')
+photo_once("if(typeof engine.detectFace!=='function')return base(src,face,'gentle',onStatus);", "if(typeof engine.detectFace!=='function')throw Error('Rilevatore volto non disponibile: conserva l’originale.');")
+photo_once('if(!detected||detected.count!==1||!detected.face)', 'if(!detected||detected.count!==1||!validFace(detected.face))')
+photo_once("catch(e){onStatus('AI non disponibile: pulizia prudente.');return base(src,face,'gentle',onStatus);}", "catch(e){throw Error('AI non disponibile: conserva l’originale o riprova.');}")
+photo_once('return improved(src,r);','return improved(src,r,face);')
+photo_once('const base=engine.advanced.bind(engine);\n','')
+
+photo_once('if(((x+.5-center)/rx)**2+((y+.5-cy)/ry)**2<=1||hair>=.10','if((x+.5>=left-(right-left)*.08&&x+.5<=right+(right-left)*.08&&y+.5>=top-(bottom-top)*.08&&y+.5<=bottom+(bottom-top)*.08)||((x+.5-center)/rx)**2+((y+.5-cy)/ry)**2<=1||hair>=.10')
+frame=(Path(__file__).parent/'photo-frame-113.js').read_text(encoding='utf-8')
+photo_once('engine.advanced=async function',frame+'const runAdvanced=async function')
+photo_once(''' const r=model.segment(src);
+ try{return improved(src,r,face);}finally{r.close?.();}''',''' const r=model.segment(src);let frame;
+ try{frame=planFrame(src.width,src.height,face,r);if(!frame)return improved(src,r,face);}finally{r.close?.();}
+ onStatus('Ritaglio più stretto: controllo nuovamente volto e capelli…');
+ const c=document.createElement('canvas');c.width=src.width;c.height=src.height;
+ const g=c.getContext('2d',{alpha:false});g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+ g.drawImage(src,frame.x,frame.y,frame.w,frame.h,0,0,c.width,c.height);
+ const predicted={x:(face.x*src.width-frame.x)/frame.w,y:(face.y*src.height-frame.y)/frame.h,w:face.w*src.width/frame.w,h:face.h*src.height/frame.h};
+ const checked=verifyFrame(await engine.detectFace(c),predicted);
+ const rr=model.segment(c);try{return improved(c,rr,checked);}finally{rr.close?.();}''')
+photo_once('engine.psTablet108=true;','engine.advanced=runAdvanced;\nengine.psTablet108=true;')
+photo_once("clean.textContent='Rimuovi sfondo'","clean.textContent='Ritaglio e sfondo'")
+assert hashlib.sha256(s.encode('utf-8')).hexdigest()=='69cb316167351ac6f1bb9c56f910134a7b0736c959243cb66a16dabbfbdae1ef','Candidate photo asset differs from tested file'
+p.write_text(s,encoding='utf-8')
+edit(java/'MainActivity.java',[('PatenteStudioAndroid/1.0.12','PatenteStudioAndroid/1.0.13')])
+edit(java/'TabletUpdates.java',[('return "1.0.12";','return "1.0.13";')])
+edit(root/'app/build.gradle',[("versionCode 13; versionName '1.0.12'","versionCode 14; versionName '1.0.13'")])
+print("Tablet 1.0.13 candidate: tested photographic adapter, stable layout preserved")

@@ -1,0 +1,8 @@
+{
+  "base_sha256": "cfd2b2443503b0230d0f48ac3fb7a63c4232db5ec6f920c6c43bddd5d438f679",
+  "candidate_sha256": "26461bfbe5445a4248632fef1e49ed245ce52caba225f781d0f89402e3bf9f72",
+  "size": 43712000,
+  "delta_sha256": "60cda47d6276b81a08fe5bb460a4e70cb11a83bba77e5654d2dfa8b9be5f66e4",
+  "delta_size": 908040,
+  "copied_bytes": 41016476
+}

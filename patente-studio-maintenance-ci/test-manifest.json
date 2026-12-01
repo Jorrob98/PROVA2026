@@ -1,0 +1,8 @@
+{
+  "version": "0.9.10",
+  "file": "PatenteStudio-Originale-LAN-0.9.10-Windows.exe",
+  "sha256": "26461bfbe5445a4248632fef1e49ed245ce52caba225f781d0f89402e3bf9f72",
+  "notes": "Manutenzione Patente Studio: conferma avvio sicura, protezione doppia istanza, porte controllate prima dell archivio, protezione installazione e rollback. Archivio, grafica e tablet invariati; rete agenzia non attivata.",
+  "url": "http://127.0.0.1:19099/PatenteStudio-Originale-LAN-0.9.10-Windows.exe",
+  "signature": "6dMGo5mFKqpg6EyQI1GIdMJJhw1Up4mvHgnBW29p5efEFEfkyp27233S7Uwt4mdpWVYXTYGpmGomk0dhNBYZAA=="
+}

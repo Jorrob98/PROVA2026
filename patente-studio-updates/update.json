@@ -1,8 +1,8 @@
 {
-  "version": "0.9.10",
-  "file": "PatenteStudio-Originale-LAN-0.9.10-Windows.exe",
-  "sha256": "26461bfbe5445a4248632fef1e49ed245ce52caba225f781d0f89402e3bf9f72",
-  "notes": "Manutenzione della versione operativa: correzione conferma avvio, doppia istanza, conflitti porte, installazione sicura e rollback. Archivio, grafica, motore foto e protocollo tablet invariati. Nuova rete agenzia non attivata.",
-  "url": "https://raw.githubusercontent.com/Jorrob98/PROVA2026/main/patente-studio-updates/PatenteStudio-Originale-LAN-0.9.10-Windows.exe",
-  "signature": "CNJ9SeH6j7oBntMlOdhYqqCtuDFxoRMXdBeRAgqhSs4xPjRoWpSGI7Qxrv4eLjhzgzH+5K+LyUirTW3zCYNYAg=="
+  "version": "0.9.11",
+  "file": "PatenteStudio-Originale-LAN-0.9.11-Windows.exe",
+  "sha256": "65b0911d9b0df8abc8817405f8f2e1d1d11f3d70839094fb92b4684e450a82fe",
+  "notes": "Manutenzione stabile: protezione archivio e salvataggi, gestione del riavvio, avanzamento aggiornamenti persistente, ritaglio piu sicuro, compressione JPEG, backup locale della configurazione e verifica integrita. Collaudo Windows completato. Motore AI e protocollo tablet originali; rete condivisa avanzata non attivata.",
+  "url": "https://raw.githubusercontent.com/Jorrob98/PROVA2026/main/patente-studio-updates/PatenteStudio-Originale-LAN-0.9.11-Windows.exe",
+  "signature": "kGihDP4nx/ebBp7CnPid6UdboKX0rYiYyHRrMDJbtD5EeCeSatCnccpwgPkUH+eEbmG3mfU72N7tSdxpkDBgBQ=="
 }

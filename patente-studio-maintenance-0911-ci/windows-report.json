@@ -1,0 +1,78 @@
+{
+  "candidate_sha256": "65b0911d9b0df8abc8817405f8f2e1d1d11f3d70839094fb92b4684e450a82fe",
+  "candidate_size": 43736576,
+  "checks": {
+    "original_0910_capture_and_qr": true,
+    "actual_signed_in_app_update_and_edge_restart": true,
+    "configuration_archive_images_and_legacy_tablet_pin_preserved": true,
+    "previous_executable_preserved_no_duplicate_update": true,
+    "production_editor_save_after_update": true,
+    "duplicate_instance_prevented": true,
+    "reopen_after_forced_exit": true,
+    "archive_integrity_full_jpeg_decode": true,
+    "local_previous_archive_backup": true,
+    "actual_edge_desktop_route": true,
+    "offline_ai_inference_two_real_photos_six_variants": true,
+    "update_progress_overlay_visible_on_navigation": true,
+    "missing_readiness_directory_real_windows": true,
+    "preflight_failure_keeps_and_reopens_original": true,
+    "actual_windows_failed_start_rollback": true
+  },
+  "passed": true,
+  "photo_results": [
+    {
+      "name": "nasa-astronaut-original",
+      "faces": 1,
+      "engine": "ai",
+      "removed": 0.3735295108812852,
+      "bytes": 20750,
+      "width": 260,
+      "height": 315
+    },
+    {
+      "name": "nasa-astronaut-shadow",
+      "faces": 1,
+      "engine": "ai",
+      "removed": 0.41867528621706507,
+      "bytes": 18131,
+      "width": 260,
+      "height": 315
+    },
+    {
+      "name": "nasa-astronaut-bright",
+      "faces": 1,
+      "engine": "ai",
+      "removed": 0.38083789987790917,
+      "bytes": 22035,
+      "width": 260,
+      "height": 315
+    },
+    {
+      "name": "us-navy-hopper-original",
+      "faces": 1,
+      "engine": "ai",
+      "removed": 0.3981244504297585,
+      "bytes": 22996,
+      "width": 260,
+      "height": 315
+    },
+    {
+      "name": "us-navy-hopper-shadow",
+      "faces": 1,
+      "engine": "ai",
+      "removed": 0.3961904328569125,
+      "bytes": 20372,
+      "width": 260,
+      "height": 315
+    },
+    {
+      "name": "us-navy-hopper-bright",
+      "faces": 1,
+      "engine": "ai",
+      "removed": 0.3970758998300307,
+      "bytes": 25111,
+      "width": 260,
+      "height": 315
+    }
+  ]
+}

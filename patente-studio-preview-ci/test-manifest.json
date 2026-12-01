@@ -1,0 +1,10 @@
+{
+  "channel": "patente-studio-pc-preview-v1",
+  "version": "0.9.9",
+  "revision": 1,
+  "file": "PatenteStudio-Anteprima-0.9.9-r1-Windows.exe",
+  "sha256": "917887380ced7949284a7c55eb41cce1f987e0b56eae639762a82e97fc3691dc",
+  "notes": "Solo collaudo locale Windows; nessun rilascio pubblico autorizzato da questo manifesto.",
+  "url": "http://127.0.0.1:19099/PatenteStudio-Anteprima-0.9.9-r1-Windows.exe",
+  "signature": "tnFszNs+ZXB8r20GZaXWPMBp9YOybSfznaNB1zmWzM/ZEigZkn+NCaMfpDBOpQwdzRzNzbqhnUWIyF3IzMWsBg=="
+}

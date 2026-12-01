@@ -739,3 +739,40 @@ photo_once("if(!src||!face)throw Error('Verifica prima che il volto sia rilevato
 assert hashlib.sha256(s.encode('utf-8')).hexdigest()=='fd8febbfce64736fda6ac8194ca42e4ed7752b604311e226076ae790004b69f2'
 p.write_text(s,encoding='utf-8')
 print("Additional 1.0.13 full-resolution adversarial guards")
+
+
+# 1.0.13 maintenance: backward-compatible detector results and safe model cleanup.
+p=assets/'photo-background.js'
+s=p.read_text(encoding='utf-8')
+photo_once('function improved(src,result,box){', '''// Older PC engines return a box only when exactly one face is found; newer ones include count.
+function singleFace(d){
+ if(!d||typeof d!=='object')return null;
+ if('count' in d||'face' in d)return d.count===1&&validFace(d.face)?d.face:null;
+ return validFace(d)?d:null;
+}
+function releaseResult(r){try{if(r&&typeof r.close==='function')r.close();}catch(_){} }
+function segmentChecked(model,src){
+ if(!model||typeof model.segment!=='function')throw Error('Motore AI non disponibile. Riprova.');
+ const r=model.segment(src);
+ if(!r||!Array.isArray(r.confidenceMasks)||r.confidenceMasks.length!==6||r.confidenceMasks.some(m=>!m||typeof m.getAsFloat32Array!=='function')){
+  releaseResult(r);throw Error('Maschere AI incomplete: conserva l’originale e riprova.');
+ }
+ return r;
+}
+function improved(src,result,box){''')
+photo_once("if(!d||d.count!==1||!validFace(d.face))throw Error('Volto non confermato dopo il ritaglio.');\n const f=d.face;", "const f=singleFace(d);\n if(!f)throw Error('Volto non confermato dopo il ritaglio.');")
+photo_once("if(!detected||detected.count!==1||!validFace(detected.face))throw Error('È necessario un solo volto rilevato con sicurezza. Conserva l’originale o correggi il ritaglio.');\n face=detected.face;", "face=singleFace(detected);\n if(!face)throw Error('È necessario un solo volto rilevato con sicurezza. Conserva l’originale o correggi il ritaglio.');")
+photo_once('const r=model.segment(src);let frame;', 'const r=segmentChecked(model,src);let frame;')
+photo_once('}finally{r.close?.();}', '}finally{releaseResult(r);}')
+photo_once('const rr=model.segment(c);try{return improved(c,rr,checked);}finally{rr.close?.();}', 'const rr=segmentChecked(model,c);try{return improved(c,rr,checked);}finally{releaseResult(rr);}')
+photo_once('engine.advanced=runAdvanced;', '''// Do not let two callers use the same MediaPipe task concurrently.
+let inFlight=false;
+engine.advanced=async function(src,face,profile,onStatus){
+ if(inFlight)throw Error('Elaborazione fotografica già in corso.');
+ inFlight=true;
+ try{return await runAdvanced(src,face,profile,typeof onStatus==='function'?onStatus:()=>{});}
+ finally{inFlight=false;}
+};''')
+assert hashlib.sha256(s.encode('utf-8')).hexdigest()=='51f699356d7d94300a3886ae46df3f19ef3b4474a52bc0e65534d9b98e5fe479','Debug asset differs from the tested code'
+p.write_text(s,encoding='utf-8')
+print("1.0.13 maintenance: detector compatibility, safe result cleanup and single-flight guard")

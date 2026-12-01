@@ -1,0 +1,21 @@
+// Run: node photo-debug-test.cjs <path-to-generated-photo-background.js>
+// Synthetic masks and in-memory canvas; no patient images or actual AI inference.
+const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
+const code=fs.readFileSync(process.argv[2],'utf8');
+const face={x:.32,y:.19,w:.36,h:.42};
+function canvas(w=260,h=315){const c={width:w,height:h};let buf;const data=()=>{if(!buf||buf.length!==c.width*c.height*4){buf=new Uint8ClampedArray(c.width*c.height*4);for(let i=0;i<buf.length;i+=4){buf[i]=80;buf[i+1]=90;buf[i+2]=100;buf[i+3]=255}}return buf};const ctx={drawImage(){},getImageData(){return{data:new Uint8ClampedArray(data())}},createImageData(w,h){return{data:new Uint8ClampedArray(w*h*4)}},putImageData(im){buf=new Uint8ClampedArray(im.data)}};c.getContext=()=>ctx;return c}
+function masks(f=face,closeThrow=false){let closed=0;const w=64,h=78,arr=Array.from({length:6},()=>new Float32Array(w*h));for(let y=0;y<h;y++)for(let x=0;x<w;x++){let xx=(x+.5)/w,yy=(y+.5)/h,i=y*w+x;let k=xx>=f.x&&xx<=f.x+f.w&&yy>=f.y&&yy<=f.y+f.h?3:yy>=f.y+f.h&&xx>.23&&xx<.77?4:0;arr[k][i]=1}return{confidenceMasks:arr.map(d=>({width:w,height:h,getAsFloat32Array:()=>d})),close(){closed++;if(closeThrow)throw Error('close failed')},get closed(){return closed}}}
+function env(detect,seg){const engine={detectFace:detect,segmenter:async()=>({segment:seg}),advanced(){}};const w={PSLocalPhoto:engine};w.top=w;vm.runInNewContext(code,{window:w,document:{getElementById:()=>({}),createElement:()=>canvas()}});return engine}
+let pass=0;async function test(n,fn){await fn();pass++;console.log('PASS',n)}
+(async()=>{
+ for(const [name,det] of [['structured',{count:1,face}],['legacy',face]])await test(name,async()=>{let m=masks();let e=env(async()=>det,()=>m);let src=canvas(),before=src.getContext().getImageData().data;let r=await e.advanced(src,null,'standard',null);assert.equal(r.engine,'ai');assert.equal(m.closed,1);assert.deepEqual(src.getContext().getImageData().data,before);const i=(Math.floor(.4*315)*260+Math.floor(.5*260))*4;assert.equal(r.canvas.getContext().getImageData().data[i],80)});
+ for(const [n,d] of [['zero',null],['multiple',{count:2,face}],['ambiguous',{...face,count:2}],['missing count',{face}],['invalid legacy',{...face,w:NaN}]])await test(n,async()=>{let called=0,e=env(async()=>d,()=>{called++;return masks()});await assert.rejects(e.advanced(canvas(),null),/un solo volto/);assert.equal(called,0)});
+ await test('null segment',async()=>{let e=env(async()=>face,()=>null);await assert.rejects(e.advanced(canvas(),null),/Maschere AI incomplete/)});
+ await test('invalid masks disposed',async()=>{let m=masks();m.confidenceMasks[1]=null;let e=env(async()=>face,()=>m);await assert.rejects(e.advanced(canvas(),null),/Maschere AI incomplete/);assert.equal(m.closed,1)});
+ await test('close failure does not mask success',async()=>{let m=masks(face,true),e=env(async()=>face,()=>m);assert.equal((await e.advanced(canvas(),null)).engine,'ai');assert.equal(m.closed,1)});
+ await test('close failure does not mask validation error',async()=>{let m=masks(face,true);m.confidenceMasks[0].getAsFloat32Array=()=>new Float32Array(2);let e=env(async()=>face,()=>m);await assert.rejects(e.advanced(canvas(),null),/Maschera AI incompleta/);assert.equal(m.closed,1)});
+ await test('parallel request rejected; lock recovered',async()=>{let resolve;const gate=new Promise(r=>resolve=r);let count=0;let e=env(async()=>{if(++count===1)await gate;return face},()=>masks());let p=e.advanced(canvas(),null);await assert.rejects(e.advanced(canvas(),null),/già in corso/);resolve();await p;await e.advanced(canvas(),null)});
+ await test('lock released after failure',async()=>{let count=0;let e=env(async()=>++count===1?null:face,()=>masks());await assert.rejects(e.advanced(canvas(),null));await e.advanced(canvas(),null)});
+ await test('second crop with legacy then structured detector',async()=>{let f={x:.42,y:.36,w:.18,h:.22},det=0,seg=0;let second={x:.32,y:.22,w:.36,h:.44};let e=env(async()=>++det===1?f:{count:1,face:second},()=>masks(++seg===1?f:second));let r=await e.advanced(canvas(),null);assert.equal(r.engine,'ai');assert.equal(seg,2);assert.equal(det,2)});
+ console.log('TOTAL',pass);
+})().catch(e=>{console.error(e);process.exit(1)});

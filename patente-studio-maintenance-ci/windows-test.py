@@ -150,17 +150,28 @@ try:
     assert hashpath(target3)==OLD_SHA and (root3/'updates').read_text()=='preserve'
     checks['preflight_failure_keeps_and_reopens_original']=True
     stop_wait(target3)
-    # Trigger real startup failure, release conflicting port after failure is
-    # detected, and confirm the exact old binary is restored and started.
+    # Force an exact Windows kernel lock collision on the new executable.
+    # The original 0.9.2 predates this lock and can be reopened while held.
+    import ctypes
+    from ctypes import wintypes
     env4,root4,target4=profile('rollback')
     launch(target4,env4);wait(lambda:health('0.9.2'),'rollback original');stop_wait(target4)
-    with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as blocker:
-        blocker.bind(('0.0.0.0',18886));blocker.listen()
+    kernel=ctypes.WinDLL('kernel32',use_last_error=True)
+    create=kernel.CreateFileW
+    create.argtypes=[wintypes.LPCWSTR,wintypes.DWORD,wintypes.DWORD,wintypes.LPVOID,wintypes.DWORD,wintypes.DWORD,wintypes.HANDLE]
+    create.restype=wintypes.HANDLE
+    close=kernel.CloseHandle
+    close.argtypes=[wintypes.HANDLE];close.restype=wintypes.BOOL
+    handle=create(str(root4/'production-instance.lock'),0xC0000000,0,None,4,0x80,None)
+    if handle==ctypes.c_void_p(-1).value:raise ctypes.WinError(ctypes.get_last_error())
+    try:
         process=launch(WORK/NAME,env4,'--apply-update',target4,0)
-        wait(lambda:hashpath(target4)==NEW_SHA and 'ERRORE AVVIO' in (root4/'diagnostica'/'avvio.log').read_text(encoding='utf-8',errors='replace'),'intentional startup failure')
-    assert process.wait(timeout=90)==0
-    wait(lambda:hashpath(target4)==OLD_SHA and health('0.9.2'),'rollback restored and reopened original',100)
-    assert any(hashpath(p)==NEW_SHA for p in target4.parent.glob('PatenteStudio.exe.failed-*'))
+        assert process.wait(timeout=90)==0
+        wait(lambda:hashpath(target4)==OLD_SHA and health('0.9.2'),'rollback restored and reopened original',100)
+        assert any(hashpath(p)==NEW_SHA for p in target4.parent.glob('PatenteStudio.exe.failed-*'))
+        assert 'nessuna seconda istanza' in (root4/'diagnostica'/'avvio.log').read_text(encoding='utf-8',errors='replace')
+    finally:
+        close(handle)
     checks['actual_windows_failed_start_rollback']=True
     report['passed']=all(checks.values()) and len(checks)==10
     assert report['passed']

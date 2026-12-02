@@ -948,3 +948,23 @@ edit(java/'MainActivity.java',[
  private void stopMonitor(){'''),
  ('connecting=true;retryPending=false;initialPageLoaded=false;stopWeb();','connecting=true;retryPending=false;initialPageLoaded=false;failedProbes=0;stopWeb();')
 ])
+
+
+# 1.0.15: reliable background shadow cleanup and reuse compositor pixels for metrics.
+p=assets/'photo-background.js'
+s=p.read_text(encoding='utf-8')
+assert hashlib.sha256(s.encode('utf-8')).hexdigest()=='ef6451ec0f986264a1f12a26b135a0934a3fe25c5741be4653ff59784cb80b92'
+photo_once('  strength[i]=smooth((bg-.72)/.21);','''  strength[i]=smooth((bg-.72)/.21);
+  // Whiten strongly classified, perimeter-connected background even in deep shadow.
+  // The subject and low-confidence edges keep all earlier safeguards.
+  if(bg>=.88&&Math.max(hair,skin,face,cloth,other)<.025)strength[i]=1;''')
+photo_once("return {canvas:c,risk,ratio:uncertain/N,removed:removed/N,weakHair:weakHair/N,engine:'ai'};","return {canvas:c,risk,ratio:uncertain/N,removed:removed/N,weakHair:weakHair/N,engine:'ai',quality:psPhotoMetrics(c,box,d)};")
+photo_once('if(initial.output){initial.output.quality=psPhotoMetrics(initial.output.canvas,face);return initial.output;}','if(initial.output)return initial.output;')
+photo_once('const out=psWithSegment(model,c,r=>improved(c,r,checked),onStatus);out.quality=psPhotoMetrics(out.canvas,checked);return out;','return psWithSegment(model,c,r=>improved(c,r,checked),onStatus);')
+photo_once('function psPhotoMetrics(src,face){','function psPhotoMetrics(src,face,pixels){')
+photo_once("const w=src.width,h=src.height,d=src.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;","const w=src.width,h=src.height,d=pixels||src.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;\n if(d.length!==w*h*4)return null;")
+assert hashlib.sha256(s.encode('utf-8')).hexdigest()=='3c81d19d8d8ab04519376f29dd179ea336073d861483902ad2039afba675eefa'
+p.write_text(s,encoding='utf-8')
+edit(java/'MainActivity.java',[('PatenteStudioAndroid/1.0.14','PatenteStudioAndroid/1.0.15')])
+edit(java/'TabletUpdates.java',[('return "1.0.14";','return "1.0.15";')])
+edit(root/'app/build.gradle',[("versionCode 15; versionName '1.0.14'","versionCode 16; versionName '1.0.15'")])

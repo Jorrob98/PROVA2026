@@ -1,7 +1,7 @@
 name: Publish signed Patente Studio Tablet 1.0.18 operator flow
 on:
   push:
-    branches: [patente-tablet-1.0.18-operator]
+    branches: [patente-tablet-1.0.18-refine]
     paths: ['patente-studio-android/publish-1.0.18.json']
 permissions:
   contents: write

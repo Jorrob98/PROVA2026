@@ -1,0 +1,6 @@
+# Patente Studio Tablet — PROJECT_STATE
+
+Stable update channel: 1.0.15, unchanged.
+Candidate: 1.0.16 (versionCode 17). First candidate built and linted in run 46924816552; local signing verified with original certificate. Not released: native capture loss remained possible.
+Second candidate: native private recovery archive, AES-GCM, encrypted metadata, explicit same-agency/name review and confirmation, identity recheck before delivery, migration/update guards. Source integration applied locally, JVM adapter integration test: 424 assertions including 200 authenticated restores. No physical tablet or LAN test yet. Native JPEG only; WebView camera and imported files are not covered by this archive. Recovery window 30 minutes per existing local recovery policy, up to 8 native records. Raw camera output remains in app-private storage until authenticated seal. No automatic association (names are not unique practice IDs).
+Release gates: build and lint, original certificate signing and verification, emulator upgrade and physical tablet verification, including LAN reconnect, camera and recovery, update and restart, and final release index. No production changes until gates met. No PC changes; preserve graphics and signature. Keep previous validated APKs and sources. Never commit signing keys.

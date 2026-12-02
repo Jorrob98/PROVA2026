@@ -1,9 +1,10 @@
-name: Build Patente Studio Tablet 1.0.16 candidate
+name: Build Patente Studio Tablet 1.0.16 recovery candidate
 on:
   push:
     branches: [patente-tablet-1.0.16-collaudo]
     paths:
       - 'patente-studio-android/prepare-1.0.16-candidate.py'
+      - 'patente-studio-android/recovery-1.0.16-source-patch.b64'
       - '.github/workflows/patente-studio-android-116-candidate.yml'
 permissions:
   contents: read
@@ -20,12 +21,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Prepare and validate sources
+      - name: Prepare and test recovery integration
         run: |
           set -eu
-          mkdir -p /tmp/psandroid /tmp/android-out
+          mkdir -p /tmp/psandroid /tmp/android-out /tmp/recovery
           python3 patente-studio-android/prepare-1.0.16-candidate.py patente-studio-android/source-1.0.15.zip /tmp/psandroid
+          base64 -d patente-studio-android/recovery-1.0.16-source-patch.b64 >/tmp/recovery.zip
+          echo "16f0b5526e1721d3df0c1390190bd4e30b84a70abc695f88a82023e6390711ce  /tmp/recovery.zip" | sha256sum -c
+          unzip -q /tmp/recovery.zip -d /tmp/recovery
+          python3 /tmp/recovery/integrate.py /tmp/psandroid
+          cd /tmp/recovery
+          mkdir -p testclasses
+          javac -d testclasses CaptureArchive.java RecoveryCipher.java RecoveryBinding.java $(find testsrc -name '*.java')
+          java -cp testclasses it.jorrob.patentetab.ArchiveIntegrationTest test-fixture.jpg | tee /tmp/android-out/archive-test-result.txt
           node --check /tmp/psandroid/app/src/main/assets/photo-background.js
+          node --check /tmp/psandroid/app/src/main/assets/update-idle.js
+      - name: Compile and lint Android recovery candidate
+        run: |
+          set -eu
           export ANDROID_HOME=/usr/local/lib/android/sdk
           cd /tmp/psandroid
           gradle :app:assembleRelease :app:lintRelease --no-daemon || { cat app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt app/build/reports/lint-results-release.txt 2>/dev/null || true; exit 1; }
@@ -36,6 +49,6 @@ jobs:
           cp app/build/reports/lint-results-release.html /tmp/android-out/ || true
       - uses: actions/upload-artifact@v4
         with:
-          name: android-116-candidate-signing-kit
+          name: android-116-recovery-signing-kit
           path: /tmp/android-out/
           retention-days: 7

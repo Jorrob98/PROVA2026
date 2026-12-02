@@ -10,12 +10,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: c568249bea32f67fc1b21288a36b0a3a1accb5b6
+          ref: 9a315095a9aef7c45979bfc095967ee0d584139e
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Test-only dependencies
         run: python -m pip install cryptography Pillow playwright
+      - name: Verify isolation runner regression tests
+        working-directory: patente-studio-maintenance-0914-ci
+        run: python -m unittest -v test_windows_gate_isolation.py
       - name: Reconstruct exact signed candidate and old stable binary
         run: python patente-studio-maintenance-0914-ci/reconstruct.py
       - name: Signed in-app upgrade and Windows SMB gate

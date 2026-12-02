@@ -73,14 +73,26 @@ jobs:
           export PATH="$tools_dir:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           yes | "$tools_dir/sdkmanager" --licenses >/dev/null || true
           "$tools_dir/sdkmanager" --install "system-images;android-34;google_apis;x86_64"
-          echo no | "$tools_dir/avdmanager" create avd --force --name ps116-test --package "system-images;android-34;google_apis;x86_64" --device "pixel_2"
-          "$ANDROID_HOME/emulator/emulator" -avd ps116-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
-          timeout 240 adb wait-for-device
-          for i in $(seq 1 90); do
-            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
+          export ANDROID_USER_HOME="$RUNNER_TEMP/ps116-android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avd_path="$ANDROID_AVD_HOME/ps116-test.avd"
+          printf 'no\n' | "$tools_dir/avdmanager" create avd --force --name ps116-test --package "system-images;android-34;google_apis;x86_64" --device "pixel_2" --path "$avd_path"
+          test -f "$avd_path/config.ini"
+          # Both tools must resolve the same AVD even on hosted runners with preconfigured Android homes.
+          printf 'avd.ini.encoding=UTF-8\npath=%s\npath.rel=avd/ps116-test.avd\ntarget=android-34\n' "$avd_path" > "$ANDROID_AVD_HOME/ps116-test.ini"
+          emulator="$ANDROID_HOME/emulator/emulator"
+          "$emulator" -list-avds | grep -Fx ps116-test
+          adb start-server
+          "$emulator" -avd ps116-test -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
+          emupid=$!
+          for i in $(seq 1 180); do
+            if ! kill -0 "$emupid" 2>/dev/null; then cat /tmp/emulator.log; exit 1; fi
+            if [ "$(timeout 10 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then break; fi
             sleep 2
           done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$(timeout 10 adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1 || { cat /tmp/emulator.log; exit 1; }
           adb shell input keyevent 82
       - name: Upgrade installed 1.0.15 without uninstall and relaunch
         run: |

@@ -1,0 +1,49 @@
+name: Patente Studio 0.9.14 - manual isolated Windows lab (no publication)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0430d0aa51b5b4b03e1a37959ca1d3c6673cd973
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test-only dependencies
+        run: python -m pip install cryptography Pillow playwright
+      - name: Reconstruct exact signed candidate and old stable binary
+        run: python patente-studio-maintenance-0914-ci/reconstruct.py
+      - name: Signed in-app upgrade and Windows SMB gate
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Start-Service LanmanServer
+          python patente-studio-maintenance-0914-ci/windows_release_check.py --old-exe ci-inputs/PatenteStudio-Originale-LAN-0.9.13-Windows.exe --old-manifest patente-studio-maintenance-0914-ci/stable-manifest.json --candidate ci-inputs/PatenteStudio-Originale-LAN-0.9.14-Windows.exe --test-manifest patente-studio-maintenance-0914-ci/test-manifest.json --output ci-results --photos ci-inputs/photos --smb --confirm-isolated-windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-0914-report
+          path: ci-results/windows-report.json
+          if-no-files-found: warn
+      - name: Preserve report only on laboratory branch (even on failure)
+        if: always()
+        shell: bash
+        run: |
+          if [ ! -f ci-results/windows-report.json ]; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          cp ci-results/windows-report.json patente-studio-maintenance-0914-ci/windows-report.json
+          git add -f patente-studio-maintenance-0914-ci/windows-report.json
+          if python -c "import json; d=json.load(open('ci-results/windows-report.json')); assert d.get('passed') is True and d.get('mode')=='signed_release' and not d.get('errors') and d.get('missing_checks')==[]"; then
+            mkdir -p patente-studio-maintenance-0914-ci/verified
+            cp ci-inputs/PatenteStudio-Originale-LAN-0.9.14-Windows.exe patente-studio-maintenance-0914-ci/verified/
+            git add -f patente-studio-maintenance-0914-ci/verified/PatenteStudio-Originale-LAN-0.9.14-Windows.exe
+          fi
+          git commit -m 'Record exact 0.9.14 Windows laboratory result; never publish stable channel'
+          git push origin HEAD:patente-studio-maintenance-0914-ci

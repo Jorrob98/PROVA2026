@@ -869,3 +869,19 @@ p.write_text(s,encoding='utf-8')
 edit(java/'MainActivity.java',[('PatenteStudioAndroid/1.0.13','PatenteStudioAndroid/1.0.14')])
 edit(java/'TabletUpdates.java',[('return "1.0.13";','return "1.0.14";')])
 edit(root/'app/build.gradle',[("versionCode 14; versionName '1.0.13'","versionCode 15; versionName '1.0.14'")])
+
+
+# 1.0.14: real alternate inference attempt, advisory quality measurements.
+p=assets/'photo-background.js'
+s=p.read_text(encoding='utf-8')
+supervisor=(Path(__file__).parent/'photo-supervisor-114.js').read_text(encoding='utf-8')
+photo_once('engine.psTablet108=true;',supervisor+'\nengine.psTablet108=true;')
+photo_once('try{r=segmentChecked(model,src);return fn(r);}', 'try{r=segmentChecked(model,attempt===0?src:psRetryInput(src));return fn(r);}')
+photo_once("onStatus('Secondo tentativo AI, senza modificare l’originale…');","onStatus('Secondo tentativo AI con luce normalizzata, originale invariato…');")
+photo_once('if(initial.output)return initial.output;', 'if(initial.output){initial.output.quality=psPhotoMetrics(initial.output.canvas,face);return initial.output;}')
+photo_once('return psWithSegment(model,c,r=>improved(c,r,checked),onStatus);','const out=psWithSegment(model,c,r=>improved(c,r,checked),onStatus);out.quality=psPhotoMetrics(out.canvas,checked);return out;')
+photo_once('  return result;\n }\n finally{inFlight=false;}', '''  if(result.quality?.warnings?.length&&typeof onStatus==='function')onStatus(result.quality.warnings.join(' · ')+' — verifica la foto prima di confermare.');
+  return result;
+ }
+ finally{inFlight=false;}''')
+p.write_text(s,encoding='utf-8')

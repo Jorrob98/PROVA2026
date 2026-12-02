@@ -1,7 +1,7 @@
-name: Build Patente Studio Tablet 1.0.13 photo candidate
+name: Build Patente Studio Tablet 1.0.14 photo candidate
 on:
   push:
-    branches: [patente-tablet-photo-1.0.13]
+    branches: [patente-tablet-1.0.14]
     paths:
       - 'patente-studio-android/prepare-1.0.3.py'
       - 'patente-studio-android/photo-layout-portrait-landscape.css'
@@ -39,7 +39,7 @@ jobs:
           python3 patente-studio-android/prepare-1.0.3.py /tmp/psandroid
           node patente-studio-android/photo-debug-test.cjs /tmp/psandroid/app/src/main/assets/photo-background.js
           node patente-studio-android/photo-live-guide-test.cjs /tmp/psandroid/app/src/main/assets/photo-background.js
-          node patente-studio-android/photo-safety-test.cjs /tmp/psandroid/app/src/main/assets/photo-background.js
+          CASES=1000000 node patente-studio-android/photo-safety-test.cjs /tmp/psandroid/app/src/main/assets/photo-background.js
           node patente-studio-android/update-idle-test.cjs /tmp/psandroid/app/src/main/assets/update-idle.js
           node patente-studio-android/photo-hair-test.cjs /tmp/psandroid/app/src/main/assets/photo-background.js
           export ANDROID_HOME=/usr/local/lib/android/sdk

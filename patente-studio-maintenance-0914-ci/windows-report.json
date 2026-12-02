@@ -36,6 +36,7 @@
     "actual_windows_smb_migration_and_cross_profile_retry",
     "windows_smb_single_receipt_and_separate_verified_backup"
   ],
+  "stage": "pending_pair_recovery",
   "actual_progress_samples": [
     1,
     3,
@@ -75,12 +76,13 @@
     79,
     81,
     83,
-    86,
+    84,
     87,
-    90,
+    89,
     92,
     95,
     96,
+    100,
     100
   ],
   "photo_results": [
@@ -113,7 +115,6 @@
     }
   ],
   "errors": [
-    "URLError: <urlopen error [WinError 10061] No connection could be made because the target machine actively refused it>",
-    "Scratch cleanup: CalledProcessError"
+    "RuntimeError: automatic pair recovery: timeout (URLError)"
   ]
 }

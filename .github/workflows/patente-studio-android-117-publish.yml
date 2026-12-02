@@ -1,0 +1,85 @@
+name: Publish signed Patente Studio Tablet 1.0.17 operator flow
+on:
+  push:
+    branches: [patente-tablet-1.0.17-operator]
+    paths: ['patente-studio-android/publish-1.0.17.json']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-117-operator-signing-kit
+          run-id: 46935458514
+          github-token: ${{ github.token }}
+          path: /tmp/android-kit
+      - name: Verify identical signed APK and previous release
+        run: |
+          set -eu
+          git fetch origin main
+          git show origin/main:patente-studio-android/PatenteStudio-Tablet-1.0.16.apk >/tmp/android-kit/old.apk
+          git show origin/main:patente-studio-android/android-update.json >/tmp/android-kit/old.json
+          python3 - <<'PY'
+          import hashlib,json,pathlib,base64,zlib,struct,zipfile
+          p=pathlib.Path('/tmp/android-kit')
+          m=json.loads(pathlib.Path('patente-studio-android/publish-1.0.17.json').read_text())
+          assert m['version']=='1.0.17' and m['versionCode']==18 and m['buildRun']==46935458514 and m['artifact']=='android-117-operator-signing-kit'
+          old=json.loads((p/'old.json').read_text())
+          assert old['version']=='1.0.16' and old['versionCode']==17
+          assert hashlib.sha256((p/'old.apk').read_bytes()).hexdigest()==old['sha256']=='b697b21df11e4ecf4dea8d358e97982b72375f35129fa21d6510053476e1f7a5'
+          b=(p/'app-release-unsigned.apk').read_bytes()
+          assert hashlib.sha256(b).hexdigest()==m['unsignedSha256']
+          e=b.rfind(b'PK\x05\x06')
+          assert e>=0
+          c=struct.unpack_from('<I',b,e+16)[0]
+          block=zlib.decompress(base64.b64decode(m['block'],validate=True))
+          assert block[-16:]==b'APK Sig Block 42'
+          signed=b[:c]+block+b[c:e+16]+struct.pack('<I',c+len(block))+b[e+20:]
+          assert len(signed)==m['size'] and hashlib.sha256(signed).hexdigest()==m['sha256']
+          f=p/'PatenteStudio-Tablet-1.0.17.apk'
+          f.write_bytes(signed)
+          with zipfile.ZipFile(f) as z: assert z.testzip() is None
+          with zipfile.ZipFile(p/'source-1.0.17.zip') as z: assert z.testzip() is None
+          PY
+          for apk in old.apk PatenteStudio-Tablet-1.0.17.apk; do
+            java -jar /tmp/android-kit/apksigner.jar verify --verbose --print-certs /tmp/android-kit/$apk > /tmp/$apk.cert
+            grep -Fx 'Signer #1 certificate SHA-256 digest: 3f31e96ace4144ce33391c06444ecbb93c36084dcd0e1fd4c0ce7f2f223ad54b' /tmp/$apk.cert
+          done
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging /tmp/android-kit/PatenteStudio-Tablet-1.0.17.apk | grep -F "package: name='it.jorrob.patentetab' versionCode='18' versionName='1.0.17'"
+      - name: Publish APK and index together, retain old releases
+        run: |
+          set -eu
+          cp patente-studio-android/publish-1.0.17.json /tmp/verified-release.json
+          git fetch origin main
+          git worktree add --detach /tmp/release-main origin/main
+          p=/tmp/release-main/patente-studio-android
+          cp /tmp/android-kit/PatenteStudio-Tablet-1.0.17.apk "$p/"
+          cp /tmp/android-kit/source-1.0.17.zip "$p/"
+          cd /tmp/release-main
+          python3 - <<'PY'
+          import hashlib,json,pathlib
+          p=pathlib.Path('patente-studio-android')
+          old=json.loads((p/'android-update.json').read_text())
+          assert old['version']=='1.0.16' and old['versionCode']==17
+          assert hashlib.sha256((p/'PatenteStudio-Tablet-1.0.16.apk').read_bytes()).hexdigest()==old['sha256']
+          m=json.loads(pathlib.Path('/tmp/verified-release.json').read_text())
+          f=p/'PatenteStudio-Tablet-1.0.17.apk'
+          b=f.read_bytes()
+          assert len(b)==m['size'] and hashlib.sha256(b).hexdigest()==m['sha256']
+          (p/'android-update.json').write_text(json.dumps(dict(version='1.0.17',versionCode=18,file=f.name,sha256=hashlib.sha256(b).hexdigest(),size=len(b)),indent=2)+'\n')
+          (p/'RELEASE-1.0.17.md').write_text('# Patente Studio Tablet 1.0.17 — operator flow\n\nKeyboard Next/Go, native IME dismissal, direct gallery, secondary native camera and recovery controls, one explicit ICAO confirmation, reduced routine maintenance prompts and stale updater download cleanup. 24 local Chromium checks using actual static PC markup and simulated PC handlers passed. Build, Android lint, package, integrity and original signature verified. Physical Android IME, camera, Android picker and upgrade remain to be tested on the actual device. Previous 1.0.16 and 1.0.15 APKs and sources retained. No PC changes.\n')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add patente-studio-android/PatenteStudio-Tablet-1.0.17.apk patente-studio-android/android-update.json patente-studio-android/source-1.0.17.zip patente-studio-android/RELEASE-1.0.17.md
+          git commit -m "Distribute signed Patente Studio Tablet 1.0.17 simplified operator flow"
+          git push origin HEAD:main

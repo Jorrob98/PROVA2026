@@ -23,9 +23,14 @@ assert i==len(p)-1 and len(new)==info['size'] and sha(new)==info['sha256'];(work
 # of each subject and add a NASA public-domain portrait of a third subject.
 photos=work/'photos';photos.mkdir();subjects=set()
 for i in range(6):
-    f=json.loads(get(R+P+f'photo-{i}.json'));name=f['name']
-    if not name.endswith('-original'):continue
-    raw=base64.b64decode(f['uri'].split(',',1)[1]);im=Image.open(io.BytesIO(raw)).convert('RGB');im.thumbnail((1200,1200));im.save(photos/(name+'.jpg'),quality=92);subjects.add(name)
-assert len(subjects)==2,subjects
-raw=get('https://upload.wikimedia.org/wikipedia/commons/0/0d/Neil_Armstrong_pose.jpg');im=Image.open(io.BytesIO(raw)).convert('RGB');im.thumbnail((1200,1200));im.save(photos/'nasa-neil-armstrong.jpg',quality=92)
-print('Reconstructed exact candidate',sha(new),'and three distinct public photo subjects')
+    try:
+        f=json.loads(get(R+P+f'photo-{i}.json'));name=f['name']
+        if not name.endswith('-original'):continue
+        raw=base64.b64decode(f['uri'].split(',',1)[1]);im=Image.open(io.BytesIO(raw)).convert('RGB');im.thumbnail((1200,1200));im.save(photos/(name+'.jpg'),quality=92);subjects.add(name)
+    except Exception as e:print('Photo fixture unavailable:',i,type(e).__name__)
+try:
+    raw=get('https://upload.wikimedia.org/wikipedia/commons/0/0d/Neil_Armstrong_pose.jpg');im=Image.open(io.BytesIO(raw)).convert('RGB');im.thumbnail((1200,1200));im.save(photos/'nasa-neil-armstrong.jpg',quality=92);subjects.add('nasa-neil-armstrong')
+except Exception as e:print('Third public photo unavailable:',type(e).__name__)
+print('Reconstructed exact candidate',sha(new),'public photo subjects:',len(subjects))
+# Fewer than three independent photos cannot pass the runner AI release gate;
+# still execute the independent update, backup and SMB tests.

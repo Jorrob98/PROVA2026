@@ -853,3 +853,19 @@ photo_once('if(protect[i]||!reachable[i])continue;','if(protect[i]!==2)continue;
 assert hashlib.sha256(s.encode('utf-8')).hexdigest()=='c92036e2db2eef41f8e1b28fcaf8186f2e89bcbbf760483b03dde9e2619c17e7'
 p.write_text(s,encoding='utf-8')
 print("Tablet 1.0.13 weak-hair diagnostic and compact pixel-state buffer")
+
+
+# 1.0.14: non-destructive photographic supervisor. Advisory metrics only.
+p=assets/'photo-background.js'
+s=p.read_text(encoding='utf-8')
+photo_once('engine.advanced=runAdvanced;', 'engine.advanced=runAdvanced;') if False else None
+photo_once('try{return await runAdvanced(src,face,profile,typeof onStatus===\'function\'?onStatus:()=>{});}', '''try{
+  const result=await runAdvanced(src,face,profile,typeof onStatus==='function'?onStatus:()=>{});
+  if(!result||!result.canvas||result.canvas.width!==src.width||result.canvas.height!==src.height)throw Error('Risultato fotografico incompleto: conserva l’originale.');
+  if(result.engine==='ai'&&(!Number.isFinite(result.removed)||!Number.isFinite(result.ratio)||result.removed<0||result.removed>1||result.ratio<0||result.ratio>1))throw Error('Controllo qualità non superato.');
+  return result;
+ }''')
+p.write_text(s,encoding='utf-8')
+edit(java/'MainActivity.java',[('PatenteStudioAndroid/1.0.13','PatenteStudioAndroid/1.0.14')])
+edit(java/'TabletUpdates.java',[('return "1.0.13";','return "1.0.14";')])
+edit(root/'app/build.gradle',[("versionCode 14; versionName '1.0.13'","versionCode 15; versionName '1.0.14'")])

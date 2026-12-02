@@ -29,6 +29,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import traceback
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from sign_release import REQUIRED_0914_CHECKS, STABLE_0913_SHA256, read_candidate, validate_url
 
@@ -177,9 +178,52 @@ class Runner:
         require(self.scratch in target.parents,'Refusing to stop process outside scratch profile')
         self.ps('$p='+self.quote(target)+"; $matches=@(Get-Process -Name PatenteStudio -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $p }); foreach ($item in $matches) { try { Stop-Process -Id $item.Id -Force -ErrorAction Stop } catch { if (Get-Process -Id $item.Id -ErrorAction SilentlyContinue) { throw } } }; exit 0")
 
+    def stop_edge_profile(self,target):
+        require(self.scratch in target.parents,'Refusing to stop Edge outside scratch profile')
+        profile=str(target.parent.parent/'DesktopProfile')
+        # Chromium may quote the whole argument or only its value. Match an
+        # exact argument, not a path substring, and only the scratch profile.
+        value=re.escape(profile)
+        pattern=r'(?i)(?:^|\s)(?:"--user-data-dir='+value+r'"|--user-data-dir="'+value+r'"|--user-data-dir='+value+r')(?=\s|$)'
+        self.ps('$pattern='+self.quote(pattern)+"; $matches=@(Get-CimInstance Win32_Process -Filter \"Name = 'msedge.exe'\" | Where-Object { $_.CommandLine -match $pattern }); foreach ($item in $matches) { try { Stop-Process -Id $item.ProcessId -Force -ErrorAction Stop } catch { if (Get-Process -Id $item.ProcessId -ErrorAction SilentlyContinue) { throw } } }; exit 0")
+
     def stop(self,target):
         self.stop_process(target)
         wait(self.stopped,'scratch backend stopped',20)
+        self.stop_edge_profile(target)
+
+    def stage_failure(self,label,exc):
+        self.report.setdefault('errors',[]).append(label+': '+type(exc).__name__+': '+str(exc))
+        # Only synthetic scratch profiles; never include config, keys, or JPEGs.
+        info={'stage':label,'traceback':traceback.format_exc(limit=12),'profiles':{}}
+        for target in self.targets:
+            root=target.parent.parent;log=root/'diagnostica'/'avvio.log'
+            if log.is_file():
+                lines=log.read_text(encoding='utf-8',errors='replace').splitlines()[-60:]
+                info['profiles'][str(root.relative_to(self.scratch))]=lines
+        info['child_exit_codes']=[p.poll() for p in self.children]
+        self.report.setdefault('stage_diagnostics',[]).append(info)
+        self.save()
+
+    def cleanup_stage(self):
+        for target in self.targets:
+            self.stop_process(target)
+            self.stop_edge_profile(target)
+        for proc in self.children:
+            if proc.poll() is None:proc.terminate();proc.wait(timeout=10)
+        wait(self.stopped,'stage backend stopped',20)
+        # A stale listener must not be used by the next independent profile.
+        for port in (18885,18886):
+            with socket.socket() as sock:
+                sock.settimeout(1)
+                require(sock.connect_ex(('127.0.0.1',port))!=0,'Scratch port still occupied: '+str(port))
+
+    def run_stage(self,label,fn):
+        self.report['stage']=label;self.save()
+        try:fn()
+        except Exception as e:self.stage_failure(label,e)
+        # Never continue if isolation cleanup fails.
+        self.cleanup_stage()
 
     def cfg(self,root):return json.loads((root/'config.json').read_text(encoding='utf-8'))
 
@@ -254,16 +298,21 @@ class Runner:
         self.check('automatic_document_backup_and_non_destructive_restore',True)
         try:self.browser(root,token,progress)
         except Exception as e:self.report.setdefault("errors",[]).append("Edge/AI stage: "+type(e).__name__+": "+str(e));self.save()
-        # Closing the independent Edge test (including its mocked update UI)
-        # may leave the desktop backend stopped. Establish a fresh, verified
-        # session before fault injection; never retry the fault injection itself.
-        self.report['stage']='restart_after_browser';self.save()
         self.stop(target)
-        self.launch(target,env)
-        wait(lambda:self.health(NEW),'candidate ready after browser stage',100)
-        require(hashfile(target)==sha(self.new) and self.cfg(root)['admin_key']==token,'candidate or profile changed after browser')
-        require(self.api('/api/jobs',token)['total']==2 and len(list(export.glob('*.jpg')))==4,'archive changed after browser')
-        self.report['stage']='pending_pair_recovery';self.save()
+
+    def candidate_profile(self,label):
+        env,root,target=self.profile(label,self.new);self.launch(target,env)
+        wait(lambda:self.health(NEW),'candidate '+label+' ready',100)
+        require(hashfile(target)==sha(self.new),'candidate digest changed')
+        token=self.cfg(root)['admin_key'];export=self.scratch/label/'RINNOVO PATENTE';export.mkdir()
+        require(self.api('/api/config',token,{'export_dir':str(export)})['ok'],'candidate export config')
+        self.api('/api/jobs',token,synthetic_fixture('PRIMA','a'*32))
+        self.api('/api/jobs',token,synthetic_fixture('SECONDA','b'*32))
+        require(self.api('/api/jobs',token)['total']==2 and len(list(export.glob('*.jpg')))==4,'candidate seed archive')
+        return env,root,target,token,export
+
+    def pending_recovery(self):
+        env,root,target,token,export=self.candidate_profile('pending-recovery')
         # Force a real archive commit failure after staging both JPEGs.
         prev=root/'archive.json.previous';hold=root/'archive.previous-test-hold'
         if prev.exists():prev.rename(hold)
@@ -280,10 +329,14 @@ class Runner:
         self.launch(target,env);wait(lambda:self.health(NEW),'restart with pending pair')
         wait(lambda:self.api('/api/jobs',token)['total']==3,'automatic pair recovery',70)
         self.check('actual_windows_pending_pair_recovery_after_restart',len(list(export.glob('*.jpg')))==6 and not (root/'PairPending'/('c'*32+'.json')).exists())
-        # Test the real encrypted backup API, with synthetic-only key and data.
-        self.report['stage']='sealed_daily_backup';self.save()
+        self.stop(target)
+
+    def sealed_backup(self):
+        env,root,target,token,export=self.candidate_profile('sealed-backup')
+        # Test the real encrypted backup API independently with synthetic data.
+        backup=root/'BackupDocumenti'
         keydir=self.scratch/'sealed-key';dest=self.scratch/'sealed-destination';keydir.mkdir();dest.mkdir()
-        snap=wait(lambda:self.snapshot(backup,6),'backup including recovered pair',65)
+        snap=wait(lambda:self.snapshot(backup,4),'backup including seeded pair',65)
         wait(lambda:self.api('/api/backup/sealed/key',token,{'key_directory':str(keydir)}),'generate test recovery key',40)
         key=(keydir/KEY_FILE).read_bytes();enable=dict(mode='enable',key_directory=str(keydir),destination=str(dest),confirm='chiave-di-emergenza-conservata')
         self.api('/api/backup/sealed/auto',token,enable)
@@ -398,21 +451,22 @@ class Runner:
         try:
             self.server=http.server.ThreadingHTTPServer(('127.0.0.1',19099),functools.partial(LocalHandler,directory=str(self.feed_dir)))
             thread=threading.Thread(target=self.server.serve_forever,daemon=True);thread.start()
-            # Stages are independent, but never start a second while the first
-            # backend is still active. Any exception preserves a failed report.
-            self.report['stage']='core';self.save();self.core()
-            self.report['stage']='rollback';self.save();self.rollback()
-            self.report['stage']='smb';self.save()
-            if self.smb:self.smb_checks()
+            # Independent profiles and exact-path cleanup prevent one failure
+            # from suppressing evidence for the other mandatory checks.
+            self.run_stage('core',self.core)
+            self.run_stage('pending_pair_recovery',self.pending_recovery)
+            self.run_stage('sealed_daily_backup',self.sealed_backup)
+            self.run_stage('rollback',self.rollback)
+            if self.smb:self.run_stage('smb',self.smb_checks)
             else:self.report['notes'].append('SMB gate not run (requires isolated Windows host with SMB share privileges).')
             if not self.photos:self.report['notes'].append('Independent AI sample not supplied; AI gate not passed.')
             self.completed=True;self.report['stage']='complete'
-        except Exception as e:self.report.setdefault('errors',[]).append(type(e).__name__+': '+str(e))
+        except Exception as e:self.stage_failure(self.report.get('stage','setup'),e)
         finally:
             # Do not stop or alter unrelated processes. The scratch report is
             # kept for review even when the OS prevents cleanup.
             for target in self.targets:
-                try:self.stop_process(target)
+                try:self.stop_process(target);self.stop_edge_profile(target)
                 except Exception as e:self.report.setdefault('errors',[]).append('Scratch cleanup: '+type(e).__name__)
             for proc in self.children:
                 if proc.poll() is None:

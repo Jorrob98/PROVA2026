@@ -17,7 +17,13 @@
     "automatic_document_backup_and_non_destructive_restore": true,
     "actual_edge_desktop_route": true,
     "offline_ai_inference_independent_photos": true,
-    "update_progress_overlay_visible_on_navigation": true
+    "update_progress_overlay_visible_on_navigation": true,
+    "actual_windows_pending_pair_recovery_after_restart": true,
+    "actual_windows_sealed_daily_copy_and_restore": true,
+    "actual_windows_failed_start_rollback": true,
+    "actual_windows_smb_migration_and_cross_profile_retry": true,
+    "actual_windows_smb_exclusive_lock_disconnect_and_reconnect": true,
+    "windows_smb_single_receipt_and_separate_verified_backup": true
   },
   "passed": false,
   "mode": "signed_release",
@@ -28,15 +34,9 @@
     "Real update uses a signed loopback manifest; UI overlay navigation additionally uses a controlled transport."
   ],
   "missing_checks": [
-    "actual_windows_failed_start_rollback",
-    "actual_windows_pending_pair_recovery_after_restart",
-    "actual_windows_sealed_daily_copy_and_restore",
-    "actual_windows_sealed_missing_or_changed_key_rejected",
-    "actual_windows_smb_exclusive_lock_disconnect_and_reconnect",
-    "actual_windows_smb_migration_and_cross_profile_retry",
-    "windows_smb_single_receipt_and_separate_verified_backup"
+    "actual_windows_sealed_missing_or_changed_key_rejected"
   ],
-  "stage": "pending_pair_recovery",
+  "stage": "complete",
   "actual_progress_samples": [
     1,
     3,
@@ -76,13 +76,12 @@
     79,
     81,
     83,
-    84,
+    86,
     87,
-    89,
+    90,
     92,
     95,
-    96,
-    100,
+    98,
     100
   ],
   "photo_results": [
@@ -115,6 +114,110 @@
     }
   ],
   "errors": [
-    "RuntimeError: automatic pair recovery: timeout (URLError)"
+    "sealed_daily_backup: RuntimeError: missing key rejected: timeout (URLError)"
+  ],
+  "stage_diagnostics": [
+    {
+      "stage": "sealed_daily_backup",
+      "traceback": "Traceback (most recent call last):\n  File \"D:\\a\\PROVA2026\\PROVA2026\\patente-studio-maintenance-0914-ci\\windows_release_check.py\", line 223, in run_stage\n    try:fn()\n        ^^^^\n  File \"D:\\a\\PROVA2026\\PROVA2026\\patente-studio-maintenance-0914-ci\\windows_release_check.py\", line 352, in sealed_backup\n    wait(lambda:self.api('/api/diagnostics',token,{})['sealed_auto']['state']=='incomplete','missing key rejected',80)\n  File \"D:\\a\\PROVA2026\\PROVA2026\\patente-studio-maintenance-0914-ci\\windows_release_check.py\", line 78, in wait\n    raise RuntimeError(f'{desc}: timeout ({last})')\nRuntimeError: missing key rejected: timeout (URLError)\n",
+      "profiles": {
+        "normal\\local\\Jorrob\\PatenteStudioPWA": [
+          "2026/12/02 19:03:27 Patente Studio 0.9.13 - avvio",
+          "2026/12/02 19:03:27 Servizio locale avviato; apertura finestra Edge dedicata",
+          "2026/12/02 19:03:27 Autodiagnostica: JPEG foto [ok] 260 × 315, max 35 KB",
+          "2026/12/02 19:03:27 Autodiagnostica: Firma sintetica [ok] Firma valida accettata, vuota respinta",
+          "2026/12/02 19:03:27 Autodiagnostica: Motore AI offline [untested] File presenti; integrità e inferenza da verificare separatamente",
+          "2026/12/02 19:03:27 Autodiagnostica: QR Android [ok] Contratto QR e certificato locale validi",
+          "2026/12/02 19:03:27 Autodiagnostica: Archivio [ok] Nessun ripristino in sospeso",
+          "2026/12/02 19:03:27 Avvio finestra Edge (launcher PID 7660, sessione Z7VBpzbZu-U)",
+          "2026/12/02 19:03:29 Finestra Patente Studio rilevata; servizio LAN attivo",
+          "2026/12/02 19:03:36 Patente Studio 0.9.14 - avvio",
+          "2026/12/02 19:03:39 Patente Studio 0.9.14 - avvio",
+          "2026/12/02 19:03:39 Servizio locale avviato; apertura finestra Edge dedicata",
+          "2026/12/02 19:03:39 Avvio finestra Edge (launcher PID 2600, sessione tS9RekA6BeM)",
+          "2026/12/02 19:03:39 Autodiagnostica: JPEG foto [ok] 260 × 315, max 35 KB",
+          "2026/12/02 19:03:39 Autodiagnostica: Firma sintetica [ok] Firma valida accettata, vuota respinta",
+          "2026/12/02 19:03:39 Autodiagnostica: Motore AI offline [untested] File presenti; integrità e inferenza da verificare separatamente",
+          "2026/12/02 19:03:39 Autodiagnostica: QR Android [ok] Contratto QR e certificato locale validi",
+          "2026/12/02 19:03:39 Autodiagnostica: Archivio [ok] Nessun ripristino in sospeso",
+          "2026/12/02 19:03:39 Finestra Patente Studio rilevata; servizio LAN attivo",
+          "2026/12/02 19:03:40 Avvio aggiornamento confermato; backup conservato: D:\\a\\PROVA2026\\PROVA2026\\ci-results\\synthetic-profiles\\normal\\local\\Jorrob\\PatenteStudioPWA\\Programma\\PatenteStudio.exe.old-nW3zYuZemqAJAyhp-fMB31VWJ0ycCxknamVNKLX2Kyk",
+          "2026/12/02 19:03:40 Patente Studio 0.9.14 - avvio",
+          "2026/12/02 19:03:40 Patente Studio già aperto: nessuna seconda istanza",
+          "2026/12/02 19:03:51 Patente Studio 0.9.14 - avvio",
+          "2026/12/02 19:03:51 Servizio locale avviato; apertura finestra Edge dedicata",
+          "2026/12/02 19:03:51 Avvio finestra Edge (launcher PID 2468, sessione F0q7d9aRpdU)",
+          "2026/12/02 19:03:51 Autodiagnostica: JPEG foto [ok] 260 × 315, max 35 KB",
+          "2026/12/02 19:03:51 Autodiagnostica: Firma sintetica [ok] Firma valida accettata, vuota respinta",
+          "2026/12/02 19:03:51 Autodiagnostica: Motore AI offline [untested] File presenti; integrità e inferenza da verificare separatamente",
+          "2026/12/02 19:03:51 Autodiagnostica: QR Android [ok] Contratto QR e certificato locale validi",
+          "2026/12/02 19:03:51 Autodiagnostica: Archivio [ok] Nessun ripristino in sospeso",
+          "2026/12/02 19:03:52 Finestra Patente Studio rilevata; servizio LAN attivo",
+          "2026/12/02 19:03:58 Finestra chiusa dall'utente; arresto regolare del servizio LAN",
+          "2026/12/02 19:03:58 Finestra terminata; servizio locale arrestato"
+        ],
+        "pending-recovery\\local\\Jorrob\\PatenteStudioPWA": [
+          "2026/12/02 19:04:07 Patente Studio 0.9.14 - avvio",
+          "2026/12/02 19:04:08 Servizio locale avviato; apertura finestra Edge dedicata",
+          "2026/12/02 19:04:08 Autodiagnostica: JPEG foto [ok] 260 × 315, max 35 KB",
+          "2026/12/02 19:04:08 Autodiagnostica: Firma sintetica [ok] Firma valida accettata, vuota respinta",
+          "2026/12/02 19:04:08 Autodiagnostica: Motore AI offline [untested] File presenti; integrità e inferenza da verificare separatamente",
+          "2026/12/02 19:04:08 Autodiagnostica: QR Android [ok] Contratto QR e certificato locale validi",
+          "2026/12/02 19:04:08 Autodiagnostica: Archivio [ok] Nessun ripristino in sospeso",
+          "2026/12/02 19:04:08 Avvio finestra Edge (launcher PID 2508, sessione Xi8ZaTHQ5ok)",
+          "2026/12/02 19:04:09 Finestra Patente Studio rilevata; servizio LAN attivo",
+          "2026/12/02 19:04:11 Patente Studio 0.9.14 - avvio",
+          "2026/12/02 19:04:11 Servizio locale avviato; apertura finestra Edge dedicata",
+          "2026/12/02 19:04:11 Avvio finestra Edge (launcher PID 7896, sessione 0s9-7GYeTr0)",
+          "2026/12/02 19:04:11 Autodiagnostica: JPEG foto [ok] 260 × 315, max 35 KB",
+          "2026/12/02 19:04:11 Autodiagnostica: Firma sintetica [ok] Firma valida accettata, vuota respinta",
+          "2026/12/02 19:04:11 Autodiagnostica: Motore AI offline [untested] File presenti; integrità e inferenza da verificare separatamente",
+          "2026/12/02 19:04:11 Autodiagnostica: QR Android [ok] Contratto QR e certificato locale validi",
+          "2026/12/02 19:04:11 Autodiagnostica: Archivio [ok] Nessun ripristino in sospeso",
+          "2026/12/02 19:04:12 Finestra Patente Studio rilevata; servizio LAN attivo"
+        ],
+        "sealed-backup\\local\\Jorrob\\PatenteStudioPWA": [
+          "2026/12/02 19:04:29 Patente Studio 0.9.14 - avvio",
+          "2026/12/02 19:04:29 Servizio locale avviato; apertura finestra Edge dedicata",
+          "2026/12/02 19:04:29 Avvio finestra Edge (launcher PID 2544, sessione Lr5A31N6hD4)",
+          "2026/12/02 19:04:29 Autodiagnostica: JPEG foto [ok] 260 × 315, max 35 KB",
+          "2026/12/02 19:04:29 Autodiagnostica: Firma sintetica [ok] Firma valida accettata, vuota respinta",
+          "2026/12/02 19:04:29 Autodiagnostica: Motore AI offline [untested] File presenti; integrità e inferenza da verificare separatamente",
+          "2026/12/02 19:04:29 Autodiagnostica: QR Android [ok] Contratto QR e certificato locale validi",
+          "2026/12/02 19:04:29 Autodiagnostica: Archivio [ok] Nessun ripristino in sospeso",
+          "2026/12/02 19:04:30 Finestra Patente Studio rilevata; servizio LAN attivo",
+          "2026/12/02 19:04:38 Patente Studio 0.9.14 - avvio",
+          "2026/12/02 19:04:38 Servizio locale avviato; apertura finestra Edge dedicata",
+          "2026/12/02 19:04:38 Avvio finestra Edge (launcher PID 7232, sessione NK13zgTlxZ0)",
+          "2026/12/02 19:04:38 Autodiagnostica: JPEG foto [ok] 260 × 315, max 35 KB",
+          "2026/12/02 19:04:38 Autodiagnostica: Firma sintetica [ok] Firma valida accettata, vuota respinta",
+          "2026/12/02 19:04:38 Autodiagnostica: Motore AI offline [untested] File presenti; integrità e inferenza da verificare separatamente",
+          "2026/12/02 19:04:38 Autodiagnostica: QR Android [ok] Contratto QR e certificato locale validi",
+          "2026/12/02 19:04:38 Autodiagnostica: Archivio [ok] Nessun ripristino in sospeso",
+          "2026/12/02 19:04:39 Finestra Patente Studio rilevata; servizio LAN attivo",
+          "2026/12/02 19:04:51 Patente Studio 0.9.14 - avvio",
+          "2026/12/02 19:04:51 Servizio locale avviato; apertura finestra Edge dedicata",
+          "2026/12/02 19:04:51 Avvio finestra Edge (launcher PID 5044, sessione 1ZHo3f9L1UM)",
+          "2026/12/02 19:04:51 Autodiagnostica: JPEG foto [ok] 260 × 315, max 35 KB",
+          "2026/12/02 19:04:51 Autodiagnostica: Firma sintetica [ok] Firma valida accettata, vuota respinta",
+          "2026/12/02 19:04:51 Autodiagnostica: Motore AI offline [untested] File presenti; integrità e inferenza da verificare separatamente",
+          "2026/12/02 19:04:51 Autodiagnostica: QR Android [ok] Contratto QR e certificato locale validi",
+          "2026/12/02 19:04:51 Autodiagnostica: Archivio [ok] Nessun ripristino in sospeso",
+          "2026/12/02 19:04:52 Finestra Patente Studio rilevata; servizio LAN attivo",
+          "2026/12/02 19:04:57 Finestra chiusa dall'utente; arresto regolare del servizio LAN",
+          "2026/12/02 19:04:57 Finestra terminata; servizio locale arrestato"
+        ]
+      },
+      "child_exit_codes": [
+        0,
+        0,
+        0,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        0
+      ]
+    }
   ]
 }

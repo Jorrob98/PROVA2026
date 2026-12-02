@@ -1,8 +1,9 @@
 name: Patente Studio PC 0.9.14 signed Windows gate
 on:
+  workflow_dispatch:
   push:
     branches: [patente-studio-maintenance-0914-ci]
-    paths: ['.github/workflows/patente-studio-maintenance-0914.yml']
+    paths: ['.github/workflows/patente-studio-maintenance-0914.yml', 'patente-studio-maintenance-0914-ci/reconstruct.py']
 permissions:
   contents: write
 jobs:

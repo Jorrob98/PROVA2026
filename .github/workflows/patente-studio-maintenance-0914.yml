@@ -1,6 +1,9 @@
 name: Patente Studio PC 0.9.14 signed Windows gate
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [patente-studio-maintenance-0913-ci]
+    types: [opened, synchronize, reopened]
   push:
     branches: [patente-studio-maintenance-0914-ci]
     paths: ['.github/workflows/patente-studio-maintenance-0914.yml', 'patente-studio-maintenance-0914-ci/reconstruct.py']
@@ -8,10 +11,13 @@ permissions:
   contents: write
 jobs:
   verify:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'patente-studio-maintenance-0914-ci')
     runs-on: windows-2022
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

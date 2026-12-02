@@ -885,3 +885,66 @@ photo_once('  return result;\n }\n finally{inFlight=false;}', '''  if(result.qua
  }
  finally{inFlight=false;}''')
 p.write_text(s,encoding='utf-8')
+
+
+# 1.0.14: recover ended camera streams only while explicitly in the acquisition screen.
+p=assets/'photo-background.js'
+s=p.read_text(encoding='utf-8')
+photo_once('let resuming=false;', '''let resuming=false;
+ const restart=document.getElementById('activateCamera'),editor=document.getElementById('photoEditor');
+ let observed=null,reopened=false,stableTimer=null;
+ const eligible=()=>!document.hidden&&visible()&&restart&&!restart.disabled&&editor?.classList.contains('hidden')&&!button.classList.contains('hidden');
+ function watchStream(){
+  const stream=video.srcObject;if(!stream||stream===observed)return;observed=stream;
+  for(const track of stream.getVideoTracks?.()||[])track.addEventListener?.('ended',()=>recoverEnded(stream),{once:true});
+ }
+ function recoverEnded(stream){
+  if(!eligible()||reopened||video.srcObject!==stream||!stream||stream.getVideoTracks?.().some(t=>t.readyState==='live'))return;
+  reopened=true;
+  restart.click();
+ }
+ video.addEventListener('playing',()=>{
+  watchStream();clearTimeout(stableTimer);
+  const stream=video.srcObject;
+  stableTimer=setTimeout(()=>{if(video.srcObject===stream&&!video.paused&&!document.hidden&&stream?.getVideoTracks?.().some(t=>t.readyState==='live'))reopened=false;},10000);
+ });
+ video.addEventListener('loadedmetadata',watchStream);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){watchStream();recoverEnded(video.srcObject);}else{clearTimeout(stableTimer);stableTimer=null;}});
+ watchStream();''')
+p.write_text(s,encoding='utf-8')
+# 1.0.14: bounded authenticated rediscovery while connected; never move with an open draft.
+edit(java/'MainActivity.java',[
+ ('private boolean linkProbe=false; private int linkHealth=0; private long lastUpdatePoll=0;', '''private boolean linkProbe=false; private int linkHealth=0; private long lastUpdatePoll=0;
+ private volatile int failedProbes=0;private volatile long lastDiscovery=0;
+ private boolean migrationBusy=false;'''),
+ ('''int health;try{preflight(pc,3500);health=1;}catch(Exception e){health=temporaryNetworkFailure(e)?2:3;}
+   final int result=health;runOnUiThread(()->{linkProbe=false;if(seq!=generation||active!=pc||!foreground||isFinishing())return;int prior=linkHealth;setLink(result);if(prior==2&&result==1&&web!=null&&initialPageLoaded){web.evaluateJavascript("window.dispatchEvent(new Event('online'))",null);}});''', '''int health;Pc moved=null;try{preflight(pc,3500);health=1;}catch(Exception e){
+    health=temporaryNetworkFailure(e)?2:3;
+    if(health==2&&pc.keyPin.matches("[a-f0-9]{64}")&&failedProbes>=1&&(lastDiscovery==0||SystemClock.elapsedRealtime()-lastDiscovery>=60000)){
+     lastDiscovery=SystemClock.elapsedRealtime();
+     try{Pc candidate=resolvePc(pc);if(!candidate.host.equals(pc.host)&&equalPin(candidate.keyPin,pc.keyPin))moved=candidate;else if(candidate.host.equals(pc.host))health=1;}catch(Exception ignored){}
+    }
+   }
+   final int result=health;final Pc next=moved;runOnUiThread(()->{linkProbe=false;if(seq!=generation||active!=pc||!foreground||isFinishing())return;int prior=linkHealth;failedProbes=result==1?0:Math.min(10,failedProbes+1);setLink(result);
+    if(next!=null)tryIdleMigration(pc,next,seq);
+    else if(prior==2&&result==1&&web!=null&&initialPageLoaded)web.evaluateJavascript("window.dispatchEvent(new Event('online'))",null);
+   });'''),
+ ('private void stopMonitor(){', '''private void tryIdleMigration(Pc old,Pc next,int seq){
+  if(migrationBusy||web==null||!initialPageLoaded||pendingCamera!=null||chooser!=null||!sameOrigin(web.getUrl(),old))return;
+  JSONObject collision=saved.optJSONObject(next.host);if(collision!=null&&!old.token.equals(collision.optString("token")))return;
+  WebView view=web;String guard;
+  try{guard=penAsset("update-idle.js");}catch(IOException e){return;}
+  migrationBusy=true;final long started=SystemClock.elapsedRealtime();
+  final Runnable timeout=()->migrationBusy=false;
+  monitor.postDelayed(timeout,2500);
+  try{view.evaluateJavascript(guard,answer->{
+   monitor.removeCallbacks(timeout);migrationBusy=false;
+   if(!"true".equals(answer)||SystemClock.elapsedRealtime()-started>=2500||seq!=generation||active!=old||web!=view||!foreground||isFinishing()||chooser!=null||pendingCamera!=null)return;
+   // The existing draft vault is scoped to the pairing token, not the IP.
+   // Reload only from a known empty acquisition screen, and reauthenticate at the new host.
+   failedProbes=0;connect(next);
+  });}catch(Exception e){monitor.removeCallbacks(timeout);migrationBusy=false;}
+ }
+ private void stopMonitor(){'''),
+ ('connecting=true;retryPending=false;initialPageLoaded=false;stopWeb();','connecting=true;retryPending=false;initialPageLoaded=false;failedProbes=0;stopWeb();')
+])

@@ -175,7 +175,7 @@ class Runner:
 
     def stop(self,target):
         require(self.scratch in target.parents,'Refusing to stop process outside scratch profile')
-        self.ps('$p='+self.quote(target)+"; Get-Process -Name PatenteStudio -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $p } | Stop-Process -Force -ErrorAction SilentlyContinue")
+        self.ps('$p='+self.quote(target)+"; $matches=@(Get-Process -Name PatenteStudio -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $p }); foreach ($item in $matches) { try { Stop-Process -Id $item.Id -Force -ErrorAction Stop } catch { if (Get-Process -Id $item.Id -ErrorAction SilentlyContinue) { throw } } }; exit 0")
         wait(self.stopped,'scratch backend stopped',20)
 
     def cfg(self,root):return json.loads((root/'config.json').read_text(encoding='utf-8'))
@@ -251,6 +251,16 @@ class Runner:
         self.check('automatic_document_backup_and_non_destructive_restore',True)
         try:self.browser(root,token,progress)
         except Exception as e:self.report.setdefault("errors",[]).append("Edge/AI stage: "+type(e).__name__+": "+str(e));self.save()
+        # Closing the independent Edge test (including its mocked update UI)
+        # may leave the desktop backend stopped. Establish a fresh, verified
+        # session before fault injection; never retry the fault injection itself.
+        self.report['stage']='restart_after_browser';self.save()
+        self.stop(target)
+        self.launch(target,env)
+        wait(lambda:self.health(NEW),'candidate ready after browser stage',100)
+        require(hashfile(target)==sha(self.new) and self.cfg(root)['admin_key']==token,'candidate or profile changed after browser')
+        require(self.api('/api/jobs',token)['total']==2 and len(list(export.glob('*.jpg')))==4,'archive changed after browser')
+        self.report['stage']='pending_pair_recovery';self.save()
         # Force a real archive commit failure after staging both JPEGs.
         prev=root/'archive.json.previous';hold=root/'archive.previous-test-hold'
         if prev.exists():prev.rename(hold)
@@ -268,6 +278,7 @@ class Runner:
         wait(lambda:self.api('/api/jobs',token)['total']==3,'automatic pair recovery',70)
         self.check('actual_windows_pending_pair_recovery_after_restart',len(list(export.glob('*.jpg')))==6 and not (root/'PairPending'/('c'*32+'.json')).exists())
         # Test the real encrypted backup API, with synthetic-only key and data.
+        self.report['stage']='sealed_daily_backup';self.save()
         keydir=self.scratch/'sealed-key';dest=self.scratch/'sealed-destination';keydir.mkdir();dest.mkdir()
         snap=wait(lambda:self.snapshot(backup,6),'backup including recovered pair',65)
         wait(lambda:self.api('/api/backup/sealed/key',token,{'key_directory':str(keydir)}),'generate test recovery key',40)
@@ -386,11 +397,13 @@ class Runner:
             thread=threading.Thread(target=self.server.serve_forever,daemon=True);thread.start()
             # Stages are independent, but never start a second while the first
             # backend is still active. Any exception preserves a failed report.
-            self.core();self.rollback()
+            self.report['stage']='core';self.save();self.core()
+            self.report['stage']='rollback';self.save();self.rollback()
+            self.report['stage']='smb';self.save()
             if self.smb:self.smb_checks()
             else:self.report['notes'].append('SMB gate not run (requires isolated Windows host with SMB share privileges).')
             if not self.photos:self.report['notes'].append('Independent AI sample not supplied; AI gate not passed.')
-            self.completed=True
+            self.completed=True;self.report['stage']='complete'
         except Exception as e:self.report.setdefault('errors',[]).append(type(e).__name__+': '+str(e))
         finally:
             # Do not stop or alter unrelated processes. The scratch report is

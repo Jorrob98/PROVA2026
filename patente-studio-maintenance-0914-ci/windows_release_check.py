@@ -173,9 +173,12 @@ class Runner:
     @staticmethod
     def quote(path):return "'"+str(path).replace("'","''")+"'"
 
-    def stop(self,target):
+    def stop_process(self,target):
         require(self.scratch in target.parents,'Refusing to stop process outside scratch profile')
         self.ps('$p='+self.quote(target)+"; $matches=@(Get-Process -Name PatenteStudio -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $p }); foreach ($item in $matches) { try { Stop-Process -Id $item.Id -Force -ErrorAction Stop } catch { if (Get-Process -Id $item.Id -ErrorAction SilentlyContinue) { throw } } }; exit 0")
+
+    def stop(self,target):
+        self.stop_process(target)
         wait(self.stopped,'scratch backend stopped',20)
 
     def cfg(self,root):return json.loads((root/'config.json').read_text(encoding='utf-8'))
@@ -409,7 +412,7 @@ class Runner:
             # Do not stop or alter unrelated processes. The scratch report is
             # kept for review even when the OS prevents cleanup.
             for target in self.targets:
-                try:self.ps('$p='+self.quote(target)+"; Get-Process -Name PatenteStudio -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $p } | Stop-Process -Force -ErrorAction SilentlyContinue")
+                try:self.stop_process(target)
                 except Exception as e:self.report.setdefault('errors',[]).append('Scratch cleanup: '+type(e).__name__)
             for proc in self.children:
                 if proc.poll() is None:

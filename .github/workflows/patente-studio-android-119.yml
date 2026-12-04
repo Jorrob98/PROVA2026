@@ -1,0 +1,53 @@
+name: Build Patente Studio Tablet 1.0.19 autonomy candidate
+on:
+  push:
+    branches: [patente-tablet-1.0.19-autonomia]
+    paths:
+      - 'patente-studio-android/autonomia-119.b64'
+      - '.github/workflows/patente-studio-android-119.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Apply exact patch and run regression tests
+        run: |
+          set -eu
+          mkdir -p /tmp/ps119 /tmp/patch119 /tmp/android-out
+          base64 -d patente-studio-android/autonomia-119.b64 >/tmp/autonomia.zip
+          echo "725a81f7536ab2f90c5f1fd6d29d1092feb1cc0639cf1e6f09e7f58be4d08370  /tmp/autonomia.zip" | sha256sum -c
+          unzip -q /tmp/autonomia.zip -d /tmp/patch119
+          python3 /tmp/patch119/prepare-119.py patente-studio-android/source-1.0.18.zip /tmp/ps119
+          cd /tmp/patch119
+          mkdir -p testclasses
+          javac -d testclasses ReconnectPolicy.java ReconnectPolicyTest.java
+          java -cp testclasses it.jorrob.patentetab.ReconnectPolicyTest | tee /tmp/android-out/reconnect-tests.txt
+          node epoch-test.cjs /tmp/ps119/app/src/main/assets/acquisition-epoch.js | tee /tmp/android-out/epoch-tests.txt
+          node --check /tmp/ps119/app/src/main/assets/operator-flow.js
+          node --check /tmp/ps119/app/src/main/assets/photo-background.js
+      - name: Compile lint and archive
+        run: |
+          set -eu
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          cd /tmp/ps119
+          gradle :app:assembleRelease :app:lintRelease --no-daemon || { cat app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt app/build/reports/lint-results-release.txt 2>/dev/null || true; exit 1; }
+          cp app/build/outputs/apk/release/app-release-unsigned.apk /tmp/android-out/
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" /tmp/android-out/
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging /tmp/android-out/app-release-unsigned.apk | grep -F "package: name='it.jorrob.patentetab' versionCode='20' versionName='1.0.19'"
+          zip -qr /tmp/android-out/source-1.0.19.zip app/src app/build.gradle build.gradle settings.gradle gradle.properties
+          cp app/build/reports/lint-results-release.html /tmp/android-out/ || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-119-autonomia-signing-kit
+          path: /tmp/android-out/
+          retention-days: 7

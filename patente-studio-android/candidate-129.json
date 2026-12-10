@@ -1,0 +1,33 @@
+{
+  "version": "1.0.29",
+  "base_blob": "eee2ca9f5d2d24eb72cbc069a92fe5f23ca9c2ff",
+  "base_size": 65963,
+  "base_sha256": "31f233d1d2d5a0070aec361f0b99c8f4ff64a5e696f2c0140603d39e499dcab0",
+  "patches": {
+    "app/src/main/assets/photo-background.js": [
+      [
+        "  if(core||hair>=.06||skin>=.10||face>=.06||cloth>=.13||other>=.18||(zone&&!clearBg)){protect[i]=1;continue;}",
+        "  if(core||hair>=.06||skin>=.10||face>=.06||cloth>=.13||other>=.18){protect[i]=1;continue;}\n  // Mark a conservative one-pixel fringe candidate; never promote on confidence alone.\n  const fringe=bg>=.80&&hair<.035&&skin<.04&&face<.035&&cloth<.04&&other<.05;\n  if(!clearBg&&fringe)solid[i]=2;\n  if(zone&&!clearBg){protect[i]=1;continue;}"
+      ],
+      [
+        " if(conflicts/N>.005)",
+        " // One non-recursive pass: a fringe pixel must agree with at least two\n // strongly classified neighboring background pixels in the original RGB.\n // Do not propagate from newly accepted pixels or across contrast edges.\n for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){\n  const i=y*w+x;if(solid[i]!==2)continue;\n  const k=i*4;let support=0;\n  for(const q of [i-1,i+1,i-w,i+w]){\n   if(solid[q]!==1)continue;\n   const t=q*4;\n   if(Math.max(Math.abs(d[k]-d[t]),Math.abs(d[k+1]-d[t+1]),Math.abs(d[k+2]-d[t+2]))<=12)support++;\n  }\n  if(support>=2){solid[i]=3;protect[i]=0;strength[i]=1;}\n }\n for(let i=0;i<N;i++)if(solid[i]===2)solid[i]=0;\n if(conflicts/N>.005)"
+      ]
+    ],
+    "app/build.gradle": [
+      [
+        "versionCode 29; versionName '1.0.28'",
+        "versionCode 30; versionName '1.0.29'"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/TabletUpdates.java": [
+      [
+        "return \"1.0.28\";",
+        "return \"1.0.29\";"
+      ]
+    ]
+  },
+  "files": {
+    "tests/fringe.test.cjs": "'use strict';\nconst fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');\nconst src=fs.readFileSync('app/src/main/assets/photo-background.js','utf8');\nclass Canvas{\n constructor(w=0,h=0){this.width=w;this.height=h;this.data=null;}\n getContext(){const c=this;return {drawImage(s){c.data=new Uint8ClampedArray(s.data)},getImageData(){return {data:new Uint8ClampedArray(c.data)}},createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}},putImageData(im){c.data=new Uint8ClampedArray(im.data)}}}\n}\nconst context={window:{},document:{createElement(){return new Canvas()}},psPhotoMetrics(){return {warnings:[]}}};\nvm.createContext(context);\nconst start=src.indexOf('const clamp='),end=src.indexOf('// A second framing pass');\nvm.runInContext(src.slice(start,end)+';this.compose=improved;',context);\nlet n=0;function check(v,msg){assert(v,msg);n++;}\nconst W=130,H=157,N=W*H;\nfor(let v=0;v<32;v++){\n const c=new Canvas(W,H),data=c.data=new Uint8ClampedArray(N*4);\n const maps=Array.from({length:6},()=>new Float32Array(N));\n const box={x:.25,y:.20,w:.5,h:.50};\n for(let y=0;y<H;y++)for(let x=0;x<W;x++){\n  const i=y*W+x,k=i*4,dx=(x+.5-W*.5)/(W*.23),dy=(y+.5-H*.43)/(H*.255);\n  const t=dx*dx+dy*dy<1?3:(y>H*.66?4:0);\n  for(let j=0;j<6;j++)maps[j][i]=j===t?.99:.002;\n  const val=t===0?135+v:t===3?185:65;data[k]=data[k+1]=data[k+2]=val;data[k+3]=255;\n }\n function mark(x,y,kind){const i=y*W+x,k=i*4;for(let j=0;j<6;j++)maps[j][i]=.035;maps[0][i]=.84;maps[1][i]=.03;maps[3][i]=.03;if(kind==='hair')maps[1][i]=.09;if(kind==='contrast')data[k]=data[k+1]=data[k+2]=90;}\n mark(34,32,'fringe');mark(95,32,'hair');mark(34,100,'contrast');mark(64,76,'hole');\n const r={confidenceMasks:maps.map(d=>({width:W,height:H,getAsFloat32Array(){return d}}))};\n const out=context.compose(c,r,box).canvas.data;\n const k=(x,y)=>(y*W+x)*4;\n check(out[k(34,32)]===255,'same-color fringe retained');\n for(const [x,y] of [[95,32],[34,100],[64,76]])check(out[k(x,y)]===data[k(x,y)],'protected pixel changed');\n for(let i=0;i<N;i++)if(maps[3][i]>.5||maps[4][i]>.5)check(out[i*4]===data[i*4],'foreground changed');\n}\nconsole.log('Fringe regression:',n,'assertions passed (32 synthetic scenes)');\n"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "version": "1.0.28",
+  "base_blob": "19d933418351d74663a9d8e54f335f4b2c112537",
+  "base_size": 65884,
+  "base_sha256": "3536c4362189ba0acbec4b3a9f89f40adedcfd85caa265bb33c6c32619c3179d",
+  "patches": {
+    "app/src/main/assets/photo-background.js": [
+      [
+        "bg>=.92&&hair<.025&&skin<.04&&face<.025&&cloth<.04&&other<.05",
+        "bg>=.88&&hair<.035&&skin<.04&&face<.035&&cloth<.04&&other<.05"
+      ]
+    ],
+    "app/build.gradle": [
+      [
+        "versionCode 28; versionName '1.0.27'",
+        "versionCode 29; versionName '1.0.28'"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/TabletUpdates.java": [
+      [
+        "return \"1.0.27\";",
+        "return \"1.0.28\";"
+      ]
+    ],
+    "tests/background-halo.test.cjs": [
+      [
+        "for(let variant=0;variant<24;variant++){",
+        "for(let variant=0;variant<48;variant++){"
+      ],
+      [
+        "  cls[i]=t;maps[t][i]=.99;\n  if(x===33&&y===48){maps[0][i]=.88;maps[1][i]=.08;}",
+        "  const confidence=variant<24?.99:.90+(variant%4)*.005;\n  cls[i]=t;for(let j=0;j<6;j++)maps[j][i]=j===t?confidence:(1-confidence)/5;\n  if(x===33&&y===48){for(let j=0;j<6;j++)maps[j][i]=.01;maps[0][i]=.88;maps[1][i]=.08;}"
+      ],
+      [
+        "(24 synthetic masks)",
+        "(48 synthetic masks, including realistic 0.90-0.915 confidence)"
+      ]
+    ]
+  },
+  "files": {}
+}

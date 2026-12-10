@@ -29,3 +29,5 @@ jobs:
         run: ./ci-roster-lab/transport-pilot.ps1 -Mode Run
 
 # Verify role denial with a small request body, before retrying the signed EXE.
+
+# The installed admin-only endpoint answers 401 for a tablet token.

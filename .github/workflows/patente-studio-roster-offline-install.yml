@@ -1,0 +1,52 @@
+name: Patente Studio exact private draft clean install and offline upgrade
+on:
+  push:
+    branches: [patente-pc-0914-private-offline-install-qa]
+    paths: ['.github/workflows/patente-studio-roster-offline-install.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    if: github.repository == 'Jorrob98/PROVA2026' && github.ref == 'refs/heads/patente-pc-0914-private-offline-install-qa'
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch and verify exact existing private draft without publishing
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo='Jorrob98/PROVA2026'
+          $d=Join-Path $env:RUNNER_TEMP 'ps-roster-offline'
+          New-Item -ItemType Directory -Path $d | Out-Null
+          $r=gh api "repos/$repo/releases/476660222" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or !$r.draft -or $r.published_at -or $r.assets.Count -ne 2) { throw 'Expected existing private draft' }
+          $assets=@(@{id=860361076; name='PatenteStudio-Originale-LAN-0.9.14-Windows.exe'; sha='b078a7df831b22219abf8a9ed638f98627bd31dc41557e86ac8ae18408e31a5a'},@{id=860361077; name='update.json'; sha='98e09726a105395a101e3cf06d63a162b21d549d50667b03698d9d2ecd464cad'})
+          foreach ($a in $assets) {
+            $meta=$r.assets | Where-Object { $_.id -eq $a.id -and $_.name -ceq $a.name }
+            if (!$meta -or $meta.digest -cne ('sha256:'+$a.sha)) { throw 'Draft metadata mismatch' }
+            $p=Join-Path $d $a.name
+            curl.exe --fail --location --silent --show-error --header "Authorization: Bearer $env:GH_TOKEN" --header "Accept: application/octet-stream" --output $p "https://api.github.com/repos/$repo/releases/assets/$($a.id)"
+            if ($LASTEXITCODE -ne 0 -or (Get-FileHash $p -Algorithm SHA256).Hash -ne $a.sha) { throw 'Exact asset unavailable or hash mismatch' }
+          }
+          $old=Join-Path $d 'stable-0.9.13.exe'
+          curl.exe --fail --location --silent --show-error --output $old 'https://raw.githubusercontent.com/Jorrob98/PROVA2026/ca49f02e6b23eebbbff970bf081854beec2f2c83/patente-studio-maintenance-0913-ci/verified/PatenteStudio-Originale-LAN-0.9.13-Windows.exe'
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $old -Algorithm SHA256).Hash -ne '75fdf94f5f7047bb2d5794b1a1bf77069f5a3a39b7a0fcca6a80ccb3693b98a1') { throw 'Exact stable base unavailable' }
+          Write-Output 'PASS downloaded bytes match exact private draft and stable base'
+      - name: Clean self-install and local signed in-app update on disposable SMB share
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $d=Join-Path $env:RUNNER_TEMP 'ps-roster-offline'
+          python ci-roster-lab/offline_install.py --old (Join-Path $d 'stable-0.9.13.exe') --new (Join-Path $d 'PatenteStudio-Originale-LAN-0.9.14-Windows.exe') --manifest (Join-Path $d 'update.json')
+          if ($LASTEXITCODE -ne 0) { throw 'Install or local update gate failed' }
+      - name: Remove isolated downloaded binaries
+        if: always()
+        shell: pwsh
+        run: |
+          $d=Join-Path $env:RUNNER_TEMP 'ps-roster-offline'
+          if (Test-Path $d) { Remove-Item -LiteralPath $d -Force -Recurse }

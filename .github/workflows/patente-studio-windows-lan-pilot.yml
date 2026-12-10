@@ -1,4 +1,4 @@
-name: Patente Studio private in-app LAN window handoff trace
+name: Patente Studio private in-app LAN tablet and existing practice
 on:
   push:
     branches: [patente-windows-elenco-tablet-lab-20261210]
@@ -24,7 +24,7 @@ jobs:
           path: ${{ runner.temp }}/ps-roster-${{ github.run_id }}-${{ github.run_attempt }}/handoff.json
           if-no-files-found: error
           retention-days: 1
-      - name: Validate the signed office-only update on two Windows profiles
+      - name: Validate signed LAN update with simulated tablet and existing practice
         shell: pwsh
         run: ./ci-roster-lab/transport-pilot-diag.ps1 -Mode Run
 
@@ -33,3 +33,5 @@ jobs:
 # The installed admin-only endpoint answers 401 for a tablet token.
 
 # Sample the sequence of visible windows without changing the exact candidate.
+
+# Exercise a real practice write with fully synthetic JPEG inputs before upgrading.

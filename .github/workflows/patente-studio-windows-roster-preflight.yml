@@ -1,0 +1,44 @@
+name: Patente Studio Windows SMB laboratory preflight
+on:
+  push:
+    branches: [patente-windows-elenco-tablet-lab-20261210]
+    paths:
+      - ".github/workflows/patente-studio-windows-roster-preflight.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'Jorrob98/PROVA2026' && github.ref == 'refs/heads/patente-windows-elenco-tablet-lab-20261210'
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - name: Check isolated Windows fixture and original build (no publish)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_OS -ne 'Windows' -or $env:GITHUB_ACTIONS -ne 'true') { throw 'Isolated Windows runner required' }
+          Get-Command New-SmbShare, Remove-SmbShare, python -ErrorAction Stop | Out-Null
+          python -c "import sys; assert sys.version_info >= (3,11)"
+          if ($LASTEXITCODE -ne 0) { throw 'Python 3.11+ required' }
+          $dir = Join-Path $env:RUNNER_TEMP ('ps-roster-' + [Guid]::NewGuid().ToString('N'))
+          $share = 'PSRoster' + [Guid]::NewGuid().ToString('N').Substring(0,12)
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          try {
+            $exe = Join-Path $dir 'stable.exe'
+            $url = 'https://raw.githubusercontent.com/Jorrob98/PROVA2026/ca49f02e6b23eebbbff970bf081854beec2f2c83/patente-studio-maintenance-0913-ci/verified/PatenteStudio-Originale-LAN-0.9.13-Windows.exe'
+            Invoke-WebRequest -UseBasicParsing -TimeoutSec 60 -Uri $url -OutFile $exe
+            if ((Get-FileHash $exe -Algorithm SHA256).Hash -ne '75fdf94f5f7047bb2d5794b1a1bf77069f5a3a39b7a0fcca6a80ccb3693b98a1') { throw 'Wrong stable input' }
+            $me = (whoami).Trim()
+            New-SmbShare -Name $share -Path $dir -FullAccess $me | Out-Null
+            $p = "\\localhost\$share\proof.txt"
+            [System.IO.File]::WriteAllText($p, 'isolated synthetic fixture')
+            if ([System.IO.File]::ReadAllText((Join-Path $dir 'proof.txt')) -ne 'isolated synthetic fixture') { throw 'Loopback SMB read/write failed' }
+            foreach ($port in @(18714,18885,18886)) {
+              if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) { throw "Lab port ${port} in use" }
+            }
+            Write-Output 'PASS Windows loopback SMB, Python, fixed stable download and lab ports; candidate not executed here.'
+          } finally {
+            if (Get-SmbShare -Name $share -ErrorAction SilentlyContinue) { Remove-SmbShare -Name $share -Force -Confirm:$false }
+            Remove-Item -LiteralPath $dir -Recurse -Force
+          }

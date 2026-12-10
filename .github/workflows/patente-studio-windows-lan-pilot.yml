@@ -1,4 +1,4 @@
-name: Patente Studio private in-app LAN pilot verification
+name: Patente Studio private in-app LAN window handoff trace
 on:
   push:
     branches: [patente-windows-elenco-tablet-lab-20261210]
@@ -31,3 +31,5 @@ jobs:
 # Verify role denial with a small request body, before retrying the signed EXE.
 
 # The installed admin-only endpoint answers 401 for a tablet token.
+
+# Sample the sequence of visible windows without changing the exact candidate.

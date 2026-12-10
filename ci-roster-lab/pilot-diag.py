@@ -1,5 +1,5 @@
 """Verify the existing, signed in-app office-only update on an isolated runner."""
-import argparse, base64, json, os, pathlib, tempfile, urllib.request, urllib.error
+import argparse, base64, contextlib, json, os, pathlib, subprocess, sys, tempfile, threading, urllib.request, urllib.error
 from lab import OLD, NEW, NAME, FEED, Profile, api, health, opener, ready_port, require, sha, smb, wait
 
 MANIFEST="98e09726a105395a101e3cf06d63a162b21d549d50667b03698d9d2ecd464cad"
@@ -59,19 +59,42 @@ def update_diagnostic(prof):
     state["log_tags"]={k:sum(content.count(t) for t in tags[k]) for k in tags}
     print("DIAGNOSTIC "+json.dumps(state,sort_keys=True),flush=True)
 
+@contextlib.contextmanager
+def trace_update(prof):
+    script=pathlib.Path(__file__).with_name("window_trace.py")
+    log=prof.root/"diagnostica"/"avvio.log"
+    proc=subprocess.Popen([sys.executable,str(script),str(log)],stdout=subprocess.PIPE,text=True)
+    ready=threading.Event()
+    def drain():
+        for line in proc.stdout:
+            if line.startswith("TRACE "):
+                ready.set()
+                print(line.rstrip(),flush=True)
+    worker=threading.Thread(target=drain,daemon=True)
+    worker.start()
+    try:
+        require(ready.wait(8),"No first window observation")
+        yield
+    finally:
+        if proc.poll() is None: proc.terminate()
+        proc.wait(timeout=10)
+        worker.join(timeout=3)
+        proc.stdout.close()
+
 def update(prof, keys, expected_folder):
     admin,_=keys
     offered=api("/api/update",admin)
     require(offered["available"] and offered["source"]=="server ufficio" and offered["version"]=="0.9.14","No exact private office-source update")
     require(pathlib.Path(offered["path"])==expected_folder,"Updater looked outside the office share")
-    response=api("/api/update/install",admin,{},timeout=150)
-    require(isinstance(response.get("message"),str),"Update did not acknowledge start")
-    print("PASS signed office candidate offered and install accepted",flush=True)
-    try:
-        wait("LAN update installed and application restarted",lambda:health("0.9.14") and sha(prof.exe)==NEW,135)
-    except Exception:
-        update_diagnostic(prof)
-        raise
+    with trace_update(prof):
+        response=api("/api/update/install",admin,{},timeout=150)
+        require(isinstance(response.get("message"),str),"Update did not acknowledge start")
+        print("PASS signed office candidate offered and install accepted",flush=True)
+        try:
+            wait("LAN update installed and application restarted",lambda:health("0.9.14") and sha(prof.exe)==NEW,135)
+        except Exception:
+            update_diagnostic(prof)
+            raise
     require(prof.keys()==keys,"Credentials unexpectedly changed after installing")
 
 def main(stable,new,manifest):

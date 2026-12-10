@@ -1,0 +1,29 @@
+name: Patente Studio exact tablet roster Windows SMB lab
+on:
+  push:
+    branches: [patente-windows-elenco-tablet-lab-20261210]
+    paths:
+      - ".github/workflows/patente-studio-windows-roster-exact.yml"
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'Jorrob98/PROVA2026' && github.ref == 'refs/heads/patente-windows-elenco-tablet-lab-20261210'
+    runs-on: windows-2022
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ce6ea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Generate the single-run public handoff
+        shell: pwsh
+        run: ./ci-roster-lab/transport.ps1 -Mode Key
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: roster-lab-public-handoff
+          path: ${{ runner.temp }}/ps-roster-${{ github.run_id }}-${{ github.run_attempt }}/handoff.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Check signed upgrade and tablet visibility for the exact build
+        shell: pwsh
+        run: ./ci-roster-lab/transport.ps1 -Mode Run

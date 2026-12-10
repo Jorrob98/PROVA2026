@@ -1,0 +1,84 @@
+name: Build Patente Studio Tablet 1.0.21 local-update candidate
+on:
+  push:
+    branches: [patente-tablet-1.0.21-local-update]
+    paths:
+      - 'patente-studio-android/candidate-121.json'
+      - '.github/workflows/patente-studio-android-121.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Apply exact patch to 1.0.20 source archive
+        run: |
+          set -eu
+          mkdir -p /tmp/ps121 /tmp/android-out
+          python3 - <<'PY'
+          import hashlib,json,pathlib,zipfile
+          root=pathlib.Path('patente-studio-android')
+          spec=json.loads((root/'candidate-121.json').read_text())
+          base=root/'source-1.0.20.zip'
+          raw=base.read_bytes()
+          blob=hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
+          assert len(raw)==spec['base_size'] and blob==spec['base_blob']=='f566507de9062a5f01d8563e3c0b118a0b1c6307'
+          dest=pathlib.Path('/tmp/ps121')
+          def safe(name):
+              p=(dest/name).resolve()
+              assert p.is_relative_to(dest)
+              return p
+          with zipfile.ZipFile(base) as z:
+              for name in z.namelist(): safe(name)
+              assert z.testzip() is None
+              z.extractall(dest)
+          count=0
+          for name, changes in spec['patches'].items():
+              f=safe(name)
+              t=f.read_text(encoding='utf-8')
+              for old,new in changes:
+                  assert t.count(old)==1, (name,old[:80])
+                  t=t.replace(old,new,1)
+                  count+=1
+              f.write_text(t,encoding='utf-8')
+          for name,content in spec['files'].items():
+              f=safe(name)
+              assert not f.exists()
+              f.parent.mkdir(parents=True,exist_ok=True)
+              f.write_text(content,encoding='utf-8')
+          print('Verified patch anchors:',count)
+          PY
+      - name: Run transfer regression and JavaScript syntax checks
+        run: |
+          set -eu
+          cd /tmp/ps121
+          mkdir -p /tmp/ps121-test
+          javac -d /tmp/ps121-test app/src/main/java/it/jorrob/patentetab/LocalApkTransfer.java tests/LocalApkTransferTest.java
+          java -cp /tmp/ps121-test it.jorrob.patentetab.LocalApkTransferTest | tee /tmp/android-out/local-transfer-tests.txt
+          for f in app/src/main/assets/*.js; do node --check "$f"; done
+      - name: Compile lint and archive unsigned candidate
+        run: |
+          set -eu
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          cd /tmp/ps121
+          gradle :app:assembleRelease :app:lintRelease --no-daemon || { cat app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt app/build/reports/lint-results-release.txt 2>/dev/null || true; exit 1; }
+          cp app/build/outputs/apk/release/app-release-unsigned.apk /tmp/android-out/
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging /tmp/android-out/app-release-unsigned.apk | grep -F "package: name='it.jorrob.patentetab' versionCode='22' versionName='1.0.21'"
+          zip -qr /tmp/android-out/source-1.0.21.zip app/src app/build.gradle build.gradle settings.gradle gradle.properties tests
+          sha256sum /tmp/android-out/app-release-unsigned.apk > /tmp/android-out/unsigned.sha256
+          cp app/build/reports/lint-results-release.html /tmp/android-out/ || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-121-local-update-unsigned
+          path: /tmp/android-out/
+          retention-days: 7

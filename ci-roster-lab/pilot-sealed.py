@@ -50,7 +50,7 @@ def main(stable,new,manifest):
                 admin,capture=keys
                 require(not api("/api/update",admin)["available"],"Unexpected initial update source")
                 body=new.read_bytes();m=manifest.read_bytes()
-                publish(capture,b"MZ unauthorized tablet probe",m,403)
+                publish(capture,b"MZ unauthorized tablet probe",m,401)
                 corrupt=bytearray(body);corrupt[-1]^=1
                 publish(admin,bytes(corrupt),m,400)
                 require(not expected.exists(),"Rejected upload changed folder")

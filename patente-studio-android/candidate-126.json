@@ -1,0 +1,76 @@
+{
+  "base_blob": "60c0fc3bbcbada6fe5145cd587404c25849685a3",
+  "base_size": 62209,
+  "base_sha256": "ced7ce825f5b02e9d6286c7d9b3b0a03d20f83f0af048548e5005f5d28561400",
+  "version": "1.0.26",
+  "patches": {
+    "app/build.gradle": [
+      [
+        "versionCode 26; versionName '1.0.25'",
+        "versionCode 27; versionName '1.0.26'"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/TabletUpdates.java": [
+      [
+        "return \"1.0.25\";",
+        "return \"1.0.26\";"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/ReconnectPolicy.java": [
+      [
+        " static int pollDelay(int health){return health==2?5000:20000;}",
+        " static int pollDelay(int health){return health==2?5000:20000;}\n static long networkWakeDelay(long last,long now){return last<0||now<last?300:Math.max(300,3000-(now-last));}"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/MainActivity.java": [
+      [
+        " private final java.util.concurrent.ExecutorService draftIO=java.util.concurrent.Executors.newSingleThreadExecutor();",
+        " private final java.util.concurrent.ExecutorService draftIO=java.util.concurrent.Executors.newSingleThreadExecutor();\n private final DraftIoGate draftGate=new DraftIoGate();"
+      ],
+      [
+        " private void tryIdleMigration(Pc old,Pc next,int seq){\n  if(migrationBusy",
+        " private void tryIdleMigration(Pc old,Pc next,int seq){\n  if(!draftGate.idle()||migrationBusy"
+      ],
+      [
+        "||captureTicket.busy()||capturePermissionPending)return;\n   // The existing draft vault",
+        "||captureTicket.busy()||capturePermissionPending||!draftGate.idle())return;\n   // The existing draft vault"
+      ],
+      [
+        "  if(chooser!=null||captureTicket.busy()||capturePermissionPending||pendingCamera!=null){rejected.run();updateBlocked();return;}",
+        "  if(!draftGate.idle()||chooser!=null||captureTicket.busy()||capturePermissionPending||pendingCamera!=null){rejected.run();updateBlocked();return;}"
+      ],
+      [
+        "&&!capturePermissionPending)allowed.run();else{rejected.run();updateBlocked();}",
+        "&&!capturePermissionPending&&draftGate.idle())allowed.run();else{rejected.run();updateBlocked();}"
+      ],
+      [
+        "  if(active==null){updates.check(false,()->foreground&&!isFinishing());return;}\n  whenIdleForUpdate",
+        "  whenIdleForUpdate"
+      ],
+      [
+        "     final File capturedAtRequest=photoFile;final int draftEpoch=generation;\n     draftIO.execute(()->{JSONObject response=new JSONObject();try{response.put(\"id\",id);if(\"get\".equals(op))response.put(\"state\",vault.read());else{JSONObject snapshot=req.getJSONObject(\"state\");vault.write(snapshot);response.put(\"empty\",snapshot.isNull(\"draft\")&&snapshot.getJSONArray(\"pending\").length()==0);}response.put(\"ok\",true);}catch(Exception e){try{response.put(\"id\",id).put(\"ok\",false).put(\"error\",\"Archivio locale non disponibile\");}catch(Exception ignored){}}\n      runOnUiThread(()->{if(sender==web&&active==pc&&verified&&!isFinishing())try{if(response.optBoolean(\"ok\")&&response.optBoolean(\"empty\")&&chooser==null&&photoFile!=null&&photoFile==capturedAtRequest&&generation==draftEpoch&&!captureTicket.busy()){photoFile.delete();photoFile=null;photoUri=null;}reply.postMessage(response.toString());}catch(Exception ignored){}});\n     });",
+        "     final File capturedAtRequest=photoFile;final int draftEpoch=generation;\n     final long ticket=draftGate.begin();\n     if(ticket==0){reply.postMessage(new JSONObject().put(\"id\",id).put(\"ok\",false).put(\"error\",\"Salvataggio locale occupato: riprova\").toString());return;}\n     try{draftIO.execute(()->{JSONObject response=new JSONObject();try{response.put(\"id\",id);if(\"get\".equals(op))response.put(\"state\",vault.read());else{JSONObject snapshot=req.getJSONObject(\"state\");vault.write(snapshot);response.put(\"empty\",snapshot.isNull(\"draft\")&&snapshot.getJSONArray(\"pending\").length()==0);}response.put(\"ok\",true);}catch(Exception e){try{response.put(\"id\",id).put(\"ok\",false).put(\"error\",\"Archivio locale non disponibile\");}catch(Exception ignored){}}\n      finally{draftGate.finish(ticket);}\n      runOnUiThread(()->{if(sender==web&&active==pc&&verified&&!isFinishing())try{if(response.optBoolean(\"ok\")&&response.optBoolean(\"empty\")&&draftGate.latestComplete(ticket)&&chooser==null&&photoFile!=null&&photoFile==capturedAtRequest&&generation==draftEpoch&&!captureTicket.busy()){photoFile.delete();photoFile=null;photoUri=null;}reply.postMessage(response.toString());}catch(Exception ignored){}});\n     });}catch(java.util.concurrent.RejectedExecutionException e){draftGate.finish(ticket);reply.postMessage(new JSONObject().put(\"id\",id).put(\"ok\",false).put(\"error\",\"Archivio locale in chiusura\").toString());}"
+      ],
+      [
+        " private void stopMonitor(){",
+        " private android.net.ConnectivityManager.NetworkCallback lanWatcher;\n private boolean lanWakePending=false;\n private long lastLanWake=-1;\n private final Runnable lanWake=()->{\n  lanWakePending=false;if(!foreground||isFinishing()||isDestroyed()||active==null||certificateRejected)return;\n  lastLanWake=SystemClock.elapsedRealtime();\n  if(!verified&&!connecting&&retryPending){Pc pc=active;cancelReconnect();connect(pc,0);}\n  else if(verified){monitor.removeCallbacks(linkedTask);monitor.post(linkedTask);}\n };\n private void scheduleLanWake(android.net.ConnectivityManager.NetworkCallback source){\n  monitor.post(()->{if(source!=lanWatcher||!foreground||active==null||lanWakePending||certificateRejected)return;\n   lanWakePending=true;monitor.postDelayed(lanWake,ReconnectPolicy.networkWakeDelay(lastLanWake,SystemClock.elapsedRealtime()));\n  });\n }\n private void startLanWatch(){\n  if(lanWatcher!=null)return;\n  android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);if(cm==null)return;\n  android.net.ConnectivityManager.NetworkCallback cb=new android.net.ConnectivityManager.NetworkCallback(){\n   @Override public void onAvailable(android.net.Network n){scheduleLanWake(this);}\n   @Override public void onLost(android.net.Network n){scheduleLanWake(this);}\n   @Override public void onLinkPropertiesChanged(android.net.Network n,android.net.LinkProperties p){scheduleLanWake(this);}\n  };\n  lanWatcher=cb;\n  try{cm.registerNetworkCallback(new android.net.NetworkRequest.Builder().addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI).addTransportType(android.net.NetworkCapabilities.TRANSPORT_ETHERNET).build(),cb);}\n  catch(RuntimeException e){lanWatcher=null;}\n }\n private void stopLanWatch(){\n  android.net.ConnectivityManager.NetworkCallback cb=lanWatcher;lanWatcher=null;lanWakePending=false;monitor.removeCallbacks(lanWake);\n  android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);\n  if(cm!=null&&cb!=null)try{cm.unregisterNetworkCallback(cb);}catch(RuntimeException ignored){}\n }\n private void stopMonitor(){"
+      ],
+      [
+        "super.onResume();foreground=true;monitor.postDelayed(",
+        "super.onResume();foreground=true;startLanWatch();monitor.postDelayed("
+      ],
+      [
+        "onPause(){foreground=false;cancelReconnect();",
+        "onPause(){foreground=false;stopLanWatch();cancelReconnect();"
+      ],
+      [
+        "onDestroy(){foreground=false;cancelReconnect();",
+        "onDestroy(){foreground=false;stopLanWatch();cancelReconnect();"
+      ]
+    ]
+  },
+  "files": {
+    "app/src/main/java/it/jorrob/patentetab/DraftIoGate.java": "package it.jorrob.patentetab;\nimport java.util.HashSet;\nfinal class DraftIoGate {\n private static final int LIMIT=8;\n private final HashSet<Long> pending=new HashSet<>();\n private long latest=0;\n synchronized long begin(){\n  if(pending.size()>=LIMIT)return 0;\n  long ticket=++latest;pending.add(ticket);return ticket;\n }\n synchronized boolean finish(long ticket){return pending.remove(ticket);}\n synchronized boolean idle(){return pending.isEmpty();}\n synchronized boolean latestComplete(long ticket){return ticket>0&&ticket==latest&&pending.isEmpty();}\n}\n",
+    "tests/RecoveryGateTest.java": "package it.jorrob.patentetab;\nimport java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.*;\nfinal class RecoveryGateTest {\n private static int n;\n private static void ok(boolean b){if(!b)throw new AssertionError(\"case \"+n);n++;}\n public static void main(String[] args)throws Exception{\n  DraftIoGate g=new DraftIoGate();\n  for(int cycle=0;cycle<1000;cycle++){\n   ok(g.idle());long[] ids=new long[8];for(int i=0;i<8;i++){ids[i]=g.begin();ok(ids[i]>0&&!g.idle());}\n   ok(g.begin()==0);ok(!g.latestComplete(ids[0]));ok(!g.latestComplete(ids[7]));\n   for(int i=0;i<8;i++){ok(g.finish(ids[i]));ok(!g.finish(ids[i]));if(i<7)ok(!g.idle()&&!g.latestComplete(ids[i]));}\n   ok(g.idle()&&g.latestComplete(ids[7]));ok(!g.latestComplete(ids[0]));long x=g.begin();ok(!g.latestComplete(ids[7]));ok(g.finish(x));\n  }\n  for(long last=0;last<1000;last++)for(long dt:new long[]{0,1,100,2999,3000,3500,10000})ok(ReconnectPolicy.networkWakeDelay(last,last+dt)==Math.max(300,3000-dt));\n  ok(ReconnectPolicy.networkWakeDelay(-1,0)==300);ok(ReconnectPolicy.networkWakeDelay(1000,1)==300);\n  ExecutorService ex=Executors.newFixedThreadPool(8);AtomicInteger seen=new AtomicInteger();Set<Long> unique=ConcurrentHashMap.newKeySet();List<Future<?>> tasks=new ArrayList<>();\n  for(int i=0;i<8;i++)tasks.add(ex.submit(()->{for(int k=0;k<2000;k++){long t;while((t=g.begin())==0)Thread.yield();if(!unique.add(t)||!g.finish(t))throw new AssertionError(\"duplicate or lost ticket\");seen.incrementAndGet();}}));\n  for(Future<?> t:tasks)t.get();ex.shutdown();ok(seen.get()==16000&&unique.size()==16000&&g.idle());\n  System.out.println(\"Recovery gate and LAN wake: \"+n+\" assertions passed; \"+seen.get()+\" concurrent cycles passed\");\n }\n}\n"
+  }
+}

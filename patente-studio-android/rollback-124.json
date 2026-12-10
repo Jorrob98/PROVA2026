@@ -1,0 +1,26 @@
+{
+  "base_blob": "f566507de9062a5f01d8563e3c0b118a0b1c6307",
+  "base_size": 54960,
+  "version": "1.0.24",
+  "patches": {
+    "app/build.gradle": [
+      [
+        "versionCode 21; versionName '1.0.20'",
+        "versionCode 25; versionName '1.0.24'"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/MainActivity.java": [
+      [
+        "PatenteStudioAndroid/1.0.20",
+        "PatenteStudioAndroid/1.0.24"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/TabletUpdates.java": [
+      [
+        "return \"1.0.20\";",
+        "return \"1.0.24\";"
+      ]
+    ]
+  },
+  "files": {}
+}

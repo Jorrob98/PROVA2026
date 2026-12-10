@@ -10,13 +10,20 @@ jobs:
   verify:
     if: github.repository == 'Jorrob98/PROVA2026' && github.ref == 'refs/heads/patente-windows-elenco-tablet-lab-20261210'
     runs-on: windows-2022
-    timeout-minutes: 12
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Validate signed LAN pilot without changing any public release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Generate the single-run public handoff
         shell: pwsh
-        run: python ci-roster-lab/pilot.py
+        run: ./ci-roster-lab/transport-pilot.ps1 -Mode Key
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: roster-pilot-public-handoff
+          path: ${{ runner.temp }}/ps-roster-${{ github.run_id }}-${{ github.run_attempt }}/handoff.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Validate the signed office-only update on two Windows profiles
+        shell: pwsh
+        run: ./ci-roster-lab/transport-pilot.ps1 -Mode Run

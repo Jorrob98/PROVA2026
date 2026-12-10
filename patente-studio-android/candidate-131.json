@@ -1,0 +1,45 @@
+{
+  "version": "1.0.31",
+  "base_size": 67967,
+  "base_blob": "f54fdc991ab3ea1ccbf1d157664aac87966195d4",
+  "base_sha256": "163603d3060fde45ebad6415d25f661928688b31d766c8f0885fedbc6edc566d",
+  "patches": {
+    "app/src/main/assets/photo-background.js": [
+      [
+        "  strength[i]=smooth((bg-.72)/.21);",
+        "  strength[i]=smooth((bg-.72)/.21);\n  // Shadow transition: only outside the face guard and with very little foreground evidence.\n  if(!zone&&bg>=.76&&hair<.025&&skin<.025&&face<.025&&cloth<.035&&other<.035)solid[i]=5;"
+      ],
+      [
+        " for(let i=0;i<N;i++){if(solid[i]===2)solid[i]=0;if(protect[i]!==2)strength[i]=0;}",
+        " // Normalize reachable shadow transitions without expanding the silhouette.\n // Three original, strong, connected neighbors must agree in RGB; no propagation.\n for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){\n  const i=y*w+x;if(solid[i]!==5)continue;\n  solid[i]=0;if(protect[i]!==2)continue;\n  const k=i*4;let support=0,cardinal=0;\n  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){\n   if(dx===0&&dy===0)continue;\n   const q=i+dy*w+dx;if(solid[q]!==1||protect[q]!==2)continue;\n   const t=q*4;\n   if(Math.max(Math.abs(d[k]-d[t]),Math.abs(d[k+1]-d[t+1]),Math.abs(d[k+2]-d[t+2]))>28)continue;\n   support++;if(dx===0||dy===0)cardinal++;\n  }\n  if(support>=3&&cardinal>=2){solid[i]=6;strength[i]=1;}\n }\n for(let i=0;i<N;i++){if(solid[i]===2||solid[i]===5)solid[i]=0;if(protect[i]!==2)strength[i]=0;}"
+      ],
+      [
+        " let n=0,dark=0,clip=0,left=0,right=0,nl=0,nr=0,bright=0;",
+        " let n=0,dark=0,clip=0,left=0,right=0,nl=0,nr=0,bright=0;\n const lightHist=[new Uint32Array(256),new Uint32Array(256)];\n let eyeN=0,eyeClip=0;"
+      ],
+      [
+        "if(x<mid){left+=v;nl++;}else{right+=v;nr++;}}",
+        "if(x<mid){left+=v;nl++;lightHist[0][Math.round(v)]++;}else{right+=v;nr++;lightHist[1][Math.round(v)]++;}\n  // Approximate upper facial band, not an eye or glasses detector.\n  if(y>=(face.y+face.h*.20)*h&&y<(face.y+face.h*.50)*h){eyeN++;if(Math.min(d[i],d[i+1],d[i+2])>=248)eyeClip++;}\n }"
+      ],
+      [
+        " if(Math.abs(left/nl-right/nr)>42)warnings.push('Illuminazione non uniforme');",
+        " const median=(hist,total)=>{let sum=0;for(let i=0;i<256;i++){sum+=hist[i];if(sum>=total/2)return i;}return 0;};\n const shadowDelta=Math.abs(median(lightHist[0],nl)-median(lightHist[1],nr));\n if(Math.abs(left/nl-right/nr)>42||shadowDelta>36)warnings.push('Illuminazione non uniforme: orienta la luce frontalmente');\n if(eyeN>=40&&eyeClip>=6&&eyeClip/eyeN>=.025)warnings.push('Possibile riflesso nella zona degli occhi: controlla e ripeti se necessario');"
+      ]
+    ],
+    "app/build.gradle": [
+      [
+        "versionCode 31; versionName '1.0.30'",
+        "versionCode 32; versionName '1.0.31'"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/TabletUpdates.java": [
+      [
+        "return \"1.0.30\";",
+        "return \"1.0.31\";"
+      ]
+    ]
+  },
+  "files": {
+    "tests/lighting.test.cjs": "'use strict';\nconst fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');\nconst src=fs.readFileSync('app/src/main/assets/photo-background.js','utf8');\nclass Canvas{constructor(w=0,h=0){this.width=w;this.height=h;this.data=null;}getContext(){const c=this;return{drawImage(s){c.data=new Uint8ClampedArray(s.data)},getImageData(){return{data:new Uint8ClampedArray(c.data)}},createImageData(w,h){return{data:new Uint8ClampedArray(w*h*4)}},putImageData(im){c.data=new Uint8ClampedArray(im.data)}}}}\nconst ctx={document:{createElement(){return new Canvas()}},psGuideDetail(){return 30}};vm.createContext(ctx);\nvm.runInContext(src.slice(src.indexOf('const clamp='),src.indexOf('// A second framing pass'))+src.slice(src.indexOf('function psPhotoMetrics('),src.indexOf('engine.psTablet108=true;'))+';this.compose=improved;this.metrics=psPhotoMetrics;',ctx);\nlet n=0;function check(v,m){assert(v,m);n++;}const W=130,H=157,N=W*H,box={x:.25,y:.20,w:.5,h:.50};\nfor(let v=0;v<32;v++){\n const c=new Canvas(W,H),d=c.data=new Uint8ClampedArray(N*4),maps=Array.from({length:6},()=>new Float32Array(N));\n for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,k=i*4,t=((x+.5-W*.5)/(W*.23))**2+((y+.5-H*.43)/(H*.255))**2<1?3:y>H*.66?4:0;for(let j=0;j<6;j++)maps[j][i]=j===t?.99:.002;let b=t===0?80+v:t===3?155:65;d[k]=d[k+1]=d[k+2]=b;d[k+3]=255;}\n const mark=(x,y,b,hair)=>{let i=y*W+x;for(let j=0;j<6;j++)maps[j][i]=.02;maps[0][i]=.78;maps[1][i]=hair;d[i*4]=d[i*4+1]=d[i*4+2]=b;};\n mark(12,40,90+v,.02);mark(15,40,10,.02);mark(18,40,90+v,.09);\n const r={confidenceMasks:maps.map(a=>({width:W,height:H,getAsFloat32Array(){return a}}))},out=ctx.compose(c,r,box).canvas.data;\n check(out[(40*W+12)*4]===255,'shadow transition');check(out[(40*W+15)*4]<255,'contrast boundary');check(out[(40*W+18)*4]===90+v,'hair protected');\n for(let i=0;i<N;i++)if(maps[3][i]>.5||maps[4][i]>.5)check(out[i*4]===d[i*4],'foreground changed');\n}\nconst c=new Canvas(W,H);c.data=new Uint8ClampedArray(N*4).fill(100);\nconst warn=()=>Array.from(ctx.metrics(c,box,c.data).warnings).join(' ');\ncheck(!warn().includes('Illuminazione non uniforme'),'uniform dark face');\nfor(let y=0;y<H;y++)for(let x=W/2;x<W;x++)for(let k=0;k<3;k++)c.data[(y*W+x)*4+k]=160;\ncheck(warn().includes('Illuminazione non uniforme'),'asymmetric light');\nfor(let y=51;y<57;y++)for(let x=55;x<66;x++)for(let k=0;k<3;k++)c.data[(y*W+x)*4+k]=255;\ncheck(warn().includes('Possibile riflesso'),'localized clipping');\nconsole.log('Lighting regression:',n,'assertions passed (32 synthetic scenes and 3 advisory checks)');\n"
+  }
+}

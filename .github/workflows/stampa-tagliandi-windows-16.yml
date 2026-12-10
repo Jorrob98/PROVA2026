@@ -1,0 +1,35 @@
+name: Stampa Tagliandi 1.6 install and offline Windows test
+on:
+  push:
+    branches: [stampa-tagliandi-windows-lab-20261210]
+    paths:
+      - ".github/workflows/stampa-tagliandi-windows-16.yml"
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'Jorrob98/PROVA2026' && github.ref == 'refs/heads/stampa-tagliandi-windows-lab-20261210'
+    runs-on: windows-2022
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Generate the single-run public handoff
+        shell: pwsh
+        run: ./ci-stampa-lab/transport-stampa.ps1 -Mode Key
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stampa-desktop-public-handoff
+          path: ${{ runner.temp }}/stampa-desktop-${{ github.run_id }}-${{ github.run_attempt }}/handoff.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Build, install, export PDF in the app, and uninstall
+        shell: pwsh
+        run: ./ci-stampa-lab/transport-stampa.ps1 -Mode Run
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stampa-desktop-windows-setup-verified
+          path: ${{ runner.temp }}/stampa-desktop-output/*
+          if-no-files-found: error
+          retention-days: 3

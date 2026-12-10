@@ -1,0 +1,41 @@
+{
+  "version": "1.0.30",
+  "base_size": 67552,
+  "base_sha256": "e8fed3e9cd5c7fbc6de254b0fa36d3e3e37a53810480efa9b41ee1cb49a2f7e9",
+  "base_blob": "0ea0e19c7a85151bc5553b24449c428581ae6e81",
+  "patches": {
+    "app/src/main/assets/photo-background.js": [
+      [
+        " for(let i=0;i<N;i++)if(solid[i]===2)solid[i]=0;",
+        " // Keep unaccepted candidates marked until perimeter connectivity has been checked."
+      ],
+      [
+        " for(let i=0;i<N;i++)if(protect[i]!==2)strength[i]=0;",
+        " // A second, strictly bounded pass accepts only original fringe candidates\n // surrounded by at least three independently perimeter-connected strong\n // background samples, with at least one cardinal direction. Diagonals can\n // help resolve a corner, but may never be the sole evidence. No chaining.\n for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){\n  const i=y*w+x;if(solid[i]!==2)continue;\n  const k=i*4;let support=0,cardinal=0;\n  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){\n   if(dx===0&&dy===0)continue;\n   const q=i+dy*w+dx;if(solid[q]!==1||protect[q]!==2)continue;\n   const t=q*4;\n   if(Math.max(Math.abs(d[k]-d[t]),Math.abs(d[k+1]-d[t+1]),Math.abs(d[k+2]-d[t+2]))>10)continue;\n   support++;if(dx===0||dy===0)cardinal++;\n  }\n  if(support>=3&&cardinal>=1){solid[i]=4;protect[i]=2;strength[i]=1;}\n }\n for(let i=0;i<N;i++){if(solid[i]===2)solid[i]=0;if(protect[i]!==2)strength[i]=0;}"
+      ]
+    ],
+    "app/build.gradle": [
+      [
+        "versionCode 30; versionName '1.0.29'",
+        "versionCode 31; versionName '1.0.30'"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/TabletUpdates.java": [
+      [
+        "return \"1.0.29\";",
+        "return \"1.0.30\";"
+      ]
+    ],
+    "tests/fringe.test.cjs": [
+      [
+        " mark(34,32,'fringe');mark(95,32,'hair');mark(34,100,'contrast');mark(64,76,'hole');",
+        " mark(34,32,'fringe');mark(95,32,'hair');mark(34,100,'contrast');mark(64,76,'hole');\n // A fringe corner with just one cardinal strong neighbor but three diagonal ones.\n mark(37,34,'fringe');mark(36,34,'hair');mark(38,34,'hair');mark(37,35,'hair');\n // Identical corner with a contrasting candidate must remain unchanged.\n mark(95,38,'contrast');mark(94,38,'hair');mark(96,38,'hair');mark(95,39,'hair');"
+      ],
+      [
+        " check(out[k(34,32)]===255,'same-color fringe retained');",
+        " check(out[k(34,32)]===255,'same-color fringe retained');\n check(out[k(37,34)]===255,'connected diagonal fringe retained');\n check(out[k(95,38)]===data[k(95,38)],'contrast edge modified');"
+      ]
+    ]
+  },
+  "files": {}
+}

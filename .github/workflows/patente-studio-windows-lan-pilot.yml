@@ -17,7 +17,7 @@ jobs:
           persist-credentials: false
       - name: Generate the single-run public handoff
         shell: pwsh
-        run: ./ci-roster-lab/transport-pilot.ps1 -Mode Key
+        run: ./ci-roster-lab/transport-pilot-diag.ps1 -Mode Key
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: roster-pilot-public-handoff
@@ -26,7 +26,7 @@ jobs:
           retention-days: 1
       - name: Validate the signed office-only update on two Windows profiles
         shell: pwsh
-        run: ./ci-roster-lab/transport-pilot.ps1 -Mode Run
+        run: ./ci-roster-lab/transport-pilot-diag.ps1 -Mode Run
 
 # Verify role denial with a small request body, before retrying the signed EXE.
 

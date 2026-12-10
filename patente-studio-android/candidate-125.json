@@ -1,0 +1,47 @@
+{
+  "base_blob": "3e66c1aea9805514201aa26334f8eb05936a3330",
+  "base_size": 59332,
+  "version": "1.0.25",
+  "patches": {
+    "app/build.gradle": [
+      [
+        "versionCode 24; versionName '1.0.23'",
+        "versionCode 26; versionName '1.0.25'"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/TabletUpdates.java": [
+      [
+        "return \"1.0.23\";",
+        "return \"1.0.25\";"
+      ],
+      [
+        "dismiss();busy=false;pending=apk;install();",
+        "if(progress!=null){progress.setIndeterminate(false);progress.setProgress(100);}dismiss();busy=false;pending=apk;install();"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/MainActivity.java": [
+      [
+        "w.evaluateJavascript(penAsset(\"acquisition-epoch.js\"),null);",
+        "w.evaluateJavascript(penAsset(\"acquisition-epoch.js\"),null);\n   w.evaluateJavascript(penAsset(\"receipt-guard.js\"),null);"
+      ]
+    ],
+    "app/src/main/assets/photo-background.js": [
+      [
+        " if(initial.output)return initial.output;",
+        " if(initial.output)return auditRendered(initial.output,face,model,onStatus);"
+      ],
+      [
+        "return psWithSegment(model,c,r=>{planFrame(c.width,c.height,checked,r);return improved(c,r,checked);},onStatus);",
+        "try{return await auditRendered(psWithSegment(model,c,r=>{planFrame(c.width,c.height,checked,r);return improved(c,r,checked);},onStatus),checked,model,onStatus);}finally{c.width=0;c.height=0;}"
+      ],
+      [
+        "const runAdvanced=async function(src,face,profile,onStatus=()=>{}){",
+        "// Recheck the rendered pixels, not the pre-processing face coordinates alone.\nasync function auditRendered(result,expected,model,onStatus){\n const c=document.createElement('canvas');c.width=260;c.height=315;\n try{\n  const g=c.getContext('2d',{alpha:false});g.imageSmoothingQuality='high';g.drawImage(result.canvas,0,0,c.width,c.height);\n  onStatus('Controllo finale viso e margini sulla foto elaborata…');\n  const f=verifyFrame(await engine.detectFace(c),expected);\n  psWithSegment(model,c,r=>{planFrame(c.width,c.height,f,r);return true;},onStatus);\n  return result;\n }catch(e){if(result?.canvas){result.canvas.width=0;result.canvas.height=0;}if(result?.risk){result.risk.width=0;result.risk.height=0;}throw e;}\n finally{c.width=0;c.height=0;}\n}\nconst runAdvanced=async function(src,face,profile,onStatus=()=>{}){"
+      ]
+    ]
+  },
+  "files": {
+    "app/src/main/assets/receipt-guard.js": "(()=>{\n 'use strict';\n function normalize(s){return typeof s==='string'?s.trim().replace(/\\s+/gu,' '):null;}\n function goodReceipt(p,r){\n  if(!p||!r||typeof p.client_request_id!=='string'||!(/^[a-fA-F0-9-]{32,40}$/).test(p.client_request_id)||r.client_request_id!==p.client_request_id)return false;\n  if(typeof r.id!=='string'||!r.id.trim()||!normalize(p.name)||!normalize(p.surname)||normalize(r.name)!==normalize(p.name)||normalize(r.surname)!==normalize(p.surname))return false;\n  if(!Number.isInteger(r.photo_bytes)||r.photo_bytes<1||r.photo_bytes>35000||!Number.isInteger(r.signature_bytes)||r.signature_bytes<1||r.signature_bytes>20000)return false;\n  const f=r.photo_filename,s=r.signature_filename;\n  return typeof f==='string'&&typeof s==='string'&&f.length<=200&&s.length<=200&&/^FOTO .+\\.jpg$/i.test(f)&&/^FIRMA .+\\.jpg$/i.test(s)&&!/[\\\\/:\\x00-\\x1f]/.test(f+s)&&f.slice(5)===s.slice(6);\n }\n function jpegBytes(s){\n  if(typeof s!=='string'||!s.startsWith('data:image/jpeg;base64,'))return null;\n  const v=s.slice(23);if(!v.length||v.length%4||!(/^[A-Za-z0-9+/]+={0,2}$/).test(v))return null;\n  return v.length*3/4-(v.endsWith('==')?2:v.endsWith('=')?1:0);\n }\n function wrapFetch(original,origin,report){\n  return async function(input,options){\n   let target=null,payload=null;\n   try{const u=new URL(typeof input==='string'?input:input.url,origin);\n    if(u.origin===origin&&u.pathname==='/api/jobs'&&!u.search&&String(options?.method||'GET').toUpperCase()==='POST'&&typeof options?.body==='string'){const p=JSON.parse(options.body);if(p.client_request_id&&typeof p.photo==='string'&&typeof p.signature==='string')target=u,payload=p;}\n   }catch(_){}\n   const res=await original.apply(this,arguments);\n   if(target&&res.ok){\n    let valid=false;try{valid=goodReceipt(payload,await res.clone().json());}catch(_){}\n    if(!valid){try{report('Ricevuta PC non verificata: conserva la pratica e attendi la sincronizzazione.');}catch(_){}throw new TypeError('PC non raggiungibile: ricevuta non verificata');}\n   }\n   return res;\n  };\n }\n if(typeof module==='object'&&module.exports){module.exports={goodReceipt,jpegBytes,wrapFetch};return;}\n if(window.top!==window||window.psReceiptGuard||!document.getElementById('captureScreen')||typeof window.fetch!=='function')return;\n window.psReceiptGuard=true;\n const report=msg=>{const el=document.getElementById('captureRecoveryStatus');if(el)el.textContent=msg;};\n window.fetch=wrapFetch(window.fetch.bind(window),location.origin,report);\n // Local candidate measurement only. The PC must still re-encode and acknowledge the stored JPEG.\n const photo=document.getElementById('photoCanvas'),status=document.getElementById('photoFileStatus');\n if(photo&&status&&photo.width===260&&photo.height===315){\n  const encode=photo.toDataURL.bind(photo);\n  photo.toDataURL=function(type,quality){\n   const data=encode(type,quality);\n   if(type==='image/jpeg'){\n    const n=jpegBytes(data);\n    if(n!==null)status.textContent='JPEG tablet: '+(n/1000).toFixed(1)+' KB · verifica finale sul PC';\n   }\n   return data;\n  };\n }\n})();\n",
+    "tests/receipt-guard.test.cjs": "'use strict';\nconst assert=require('node:assert/strict');\nconst {goodReceipt,jpegBytes,wrapFetch}=require('../app/src/main/assets/receipt-guard.js');\nconst p={client_request_id:'a'.repeat(32),name:'Mario',surname:'Rossi',photo:'data:image/jpeg;base64,AAAA',signature:'data:image/jpeg;base64,AAAA'};\nconst r={id:'job-1',client_request_id:p.client_request_id,name:p.name,surname:p.surname,photo_bytes:35000,signature_bytes:20000,photo_filename:'FOTO MARIO ROSSI (2).jpg',signature_filename:'FIRMA MARIO ROSSI (2).jpg'};\nlet count=0;function check(x){assert(x);count++;}\nfor(let i=0;i<1000;i++){\n check(goodReceipt(p,r));check(!goodReceipt(p,{...r,client_request_id:'b'.repeat(32)}));check(!goodReceipt(p,{...r,photo_bytes:35001}));check(!goodReceipt(p,{...r,signature_bytes:0}));check(!goodReceipt(p,{...r,name:'Luigi'}));check(!goodReceipt(p,{...r,signature_filename:'FIRMA MARIO ROSSI (3).jpg'}));check(!goodReceipt(p,{...r,photo_filename:'FOTO ../MARIO ROSSI (2).jpg'}));check(!goodReceipt(p,{...r,client_request_id:undefined}));\n}\nfor(let n=1;n<100;n++)check(jpegBytes('data:image/jpeg;base64,'+Buffer.alloc(n).toString('base64'))===n);\ncheck(jpegBytes('data:image/png;base64,AAAA')===null);check(jpegBytes('data:image/jpeg;base64,AA=')===null);\n(async()=>{\n const origin='https://192.168.1.1:18886',opts={method:'POST',body:JSON.stringify(p)};let reported=0,calls=0;\n const response=x=>({ok:true,clone(){return {json:async()=>x}}});\n let f=wrapFetch(async()=>{calls++;return response(r)},origin,()=>reported++);\n check((await f('/api/jobs',opts)).ok);check(calls===1&&reported===0);\n f=wrapFetch(async()=>response({...r,photo_bytes:35001}),origin,()=>reported++);\n await assert.rejects(f('/api/jobs',opts),/ricevuta/);count++;\n check(reported===1);check((await f('/api/analyze',opts)).ok);check((await f('https://192.168.1.2:18886/api/jobs',opts)).ok);check((await f('/api/jobs',{method:'GET'})).ok);check(reported===1);\n f=wrapFetch(async()=>({ok:false,status:409}),origin,()=>reported++);check((await f('/api/jobs',opts)).status===409);\n console.log('Receipt and JPEG checks:',count,'assertions passed');\n})().catch(e=>{console.error(e);process.exitCode=1;});\n"
+  }
+}

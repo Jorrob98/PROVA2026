@@ -1,0 +1,35 @@
+name: Patente Studio SMB preconfigured restart control
+on:
+  push:
+    branches: [patente-windows-elenco-tablet-lab-20261210]
+    paths:
+      - ".github/workflows/patente-studio-smb-preconfigured-control.yml"
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'Jorrob98/PROVA2026' && github.ref == 'refs/heads/patente-windows-elenco-tablet-lab-20261210'
+    runs-on: windows-2022
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Generate the single-run public handoff
+        shell: pwsh
+        run: ./ci-roster-lab/transport.ps1 -Mode Key
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: roster-lab-public-handoff
+          path: ${{ runner.temp }}/ps-roster-${{ github.run_id }}-${{ github.run_attempt }}/handoff.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Check Windows window after signed update with SMB preconfigured
+        shell: pwsh
+        run: |
+          # Reuse the sealed transport; change only the entry point of this temporary copy.
+          $transport = Get-Content -Raw -LiteralPath 'ci-roster-lab/transport.ps1'
+          if (!$transport.Contains("'lab.py'")) { throw 'Unexpected transport entry point' }
+          $control = 'ci-roster-lab/transport-smb-control.generated.ps1'
+          $transport.Replace("'lab.py'", "'smb-before-update.py'") | Set-Content -LiteralPath $control -Encoding utf8NoBOM
+          & $control -Mode Run

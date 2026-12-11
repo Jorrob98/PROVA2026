@@ -1,0 +1,3 @@
+# Patente Studio Tablet 1.0.35 — agency pilot
+
+Observe the exact editor JPEG for supported synchronous PC shutter path; acknowledge encrypted recovery only after verification, remove duplicate pixel readback and unnecessary blur-band analysis. No eyelid model or automatic rotation activated. Physical Android and actual LAN remain untested. Synthetic regression and original Android signature verified. Local portrait comparison used an alternate runtime; Android WebView and physical devices still require validation. No client images included. No PC or website release changes. Prior packages retained.

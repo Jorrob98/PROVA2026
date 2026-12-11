@@ -1,0 +1,96 @@
+{
+  "version": "1.0.34",
+  "base_size": 74230,
+  "base_blob": "3ef145594fa10de1927ed89a8bfdd57d25db81ab",
+  "base_sha256": "5eff604bc9773b9c24653c3ffb46f7d0054dc191fab6cbcedca6778ccccb6881",
+  "patches": {
+    "app/src/main/assets/photo-background.js": [
+      [
+        "  strength[i]=smooth((bg-.72)/.21);",
+        "  strength[i]=smooth((bg-.72)/.21);\n  if(!headEdge&&!zone&&solid[i]===0&&bg>=.79&&hair<.035&&skin<.045&&face<.035&&cloth<.045&&other<.055&&Math.max(d[i*4],d[i*4+1],d[i*4+2])<155)solid[i]=8;"
+      ],
+      [
+        " for(let i=0;i<N;i++){if(solid[i]===2||solid[i]===5||solid[i]===7)solid[i]=0;if(protect[i]!==2)strength[i]=0;}",
+        " // Deep background shadow: require existing perimeter connectivity and three original,\n // strong cardinal neighbors of similar color. Never promote inside the head guard.\n for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){\n  const i=y*w+x;if(solid[i]!==8)continue;solid[i]=0;if(protect[i]!==2)continue;\n  const k=i*4;let support=0;\n  for(const q of [i-1,i+1,i-w,i+w]){if(solid[q]!==1||protect[q]!==2)continue;const t=q*4;\n   if(Math.max(Math.abs(d[k]-d[t]),Math.abs(d[k+1]-d[t+1]),Math.abs(d[k+2]-d[t+2]))<=36)support++;}\n  if(support>=3){solid[i]=9;strength[i]=1;}\n }\n for(let i=0;i<N;i++){if(solid[i]===2||solid[i]===5||solid[i]===7||solid[i]===8)solid[i]=0;if(protect[i]!==2)strength[i]=0;}"
+      ],
+      [
+        "  const f=verifyFrame(await engine.detectFace(c),expected);",
+        "  const raw=await engine.detectFace(c),f=verifyFrame(raw,expected);"
+      ],
+      [
+        "  result.quality=finalQuality;",
+        "  const landmarks=await psReadLandmarks(c,f,raw);\n  finalQuality.landmarkStatus=landmarks?'six-coarse-points':'unavailable';\n  if(landmarks){finalQuality.rollDegrees=landmarks.roll;if(Math.abs(landmarks.roll)>4)finalQuality.warnings.push('Volto inclinato: raddrizza la testa e ripeti se necessario');\n   if(psEyeGlare(g.getImageData(0,0,c.width,c.height).data,c.width,c.height,f,landmarks.eyes)&&!finalQuality.warnings.some(w=>w.includes('Possibile riflesso')))finalQuality.warnings.push('Possibile riflesso vicino agli occhi: verifica gli occhiali');}\n  result.quality=finalQuality;"
+      ],
+      [
+        " const detail=psGuideDetail({data:d},w,h,face);\n if(Number.isFinite(detail)&&detail<12)warnings.push('Possibile scarsa nitidezza');",
+        " const detail=psGuideDetail({data:d},w,h,face),bands=psBlurBands(d,w,h,face);\n if(Number.isFinite(detail)&&(detail<12||(detail<18&&bands.length===3&&bands.filter(v=>v<12).length>=2)))warnings.push('Possibile scarsa nitidezza');"
+      ],
+      [
+        "engine.psTablet108=true;",
+        "// BlazeFace's six coarse points are not eyelid landmarks. Do not infer eye closure.\nfunction psLandmarkGeometry(points,face,w,h,score){\n if(!validFace(face)||!Array.isArray(points)||points.length!==6||!Number.isFinite(score)||score<.65||!Number.isFinite(w)||!Number.isFinite(h)||w<1||h<1)return null;\n if(points.some(p=>!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.x>1||p.y<0||p.y>1))return null;\n const eyes=points.slice(0,2).sort((a,b)=>a.x-b.x),nose=points[2],mouth=points[3];\n const [l,r]=eyes,dx=r.x-l.x,mid=(l.y+r.y)/2;\n if(dx<face.w*.22||dx>face.w*.85||Math.abs(l.y-r.y)>face.h*.20||l.x<face.x-face.w*.05||r.x>face.x+face.w*1.05||mid<face.y+face.h*.08||mid>face.y+face.h*.60||nose.x<l.x||nose.x>r.x||nose.y<mid||mouth.y<=nose.y||mouth.y>face.y+face.h*1.10)return null;\n const roll=Math.atan2((r.y-l.y)*h,dx*w)*180/Math.PI;\n if(!Number.isFinite(roll)||Math.abs(roll)>35)return null;\n return {eyes,roll};\n}\nlet psLandmarkPending=false,psLandmarkRetryAfter=0;\nasync function psReadLandmarks(c,face,raw){\n const direct=psLandmarkGeometry(raw?.keypoints||raw?.face?.keypoints,face,c.width,c.height,raw?.score??raw?.face?.score);\n if(direct)return direct;\n if(psLandmarkPending||Date.now()<psLandmarkRetryAfter||document.hidden)return null;\n psLandmarkPending=true;let expired=false,timer,model;\n const work=(async()=>{\n  try{\n   const lib=await import('/ai/vision_bundle.mjs');\n   if(expired)return null;\n   const files=await lib.FilesetResolver.forVisionTasks('/ai/wasm');\n   if(expired)return null;\n   model=await lib.FaceDetector.createFromOptions(files,{baseOptions:{modelAssetPath:'/ai/blaze_face_short_range.tflite',delegate:'CPU'},runningMode:'IMAGE',minDetectionConfidence:.65});\n   if(expired)return null;\n   const detections=model.detect(c)?.detections;\n   if(!Array.isArray(detections)||detections.length!==1)return null;\n   const d=detections[0],b=d.boundingBox;if(!b)return null;\n   const box={x:b.originX/c.width,y:b.originY/c.height,w:b.width/c.width,h:b.height/c.height};\n   verifyFrame({count:1,face:box},face);\n   return psLandmarkGeometry(d.keypoints,box,c.width,c.height,d.categories?.[0]?.score);\n  }catch(_){psLandmarkRetryAfter=Date.now()+60000;return null;}\n  finally{try{model?.close();}catch(_){}psLandmarkPending=false;}\n })();\n try{return await Promise.race([work,new Promise(resolve=>{timer=setTimeout(()=>{expired=true;psLandmarkRetryAfter=Date.now()+60000;resolve(null);},2500);})]);}\n finally{clearTimeout(timer);}\n}\nfunction psEyeGlare(d,w,h,face,eyes){\n if(!Array.isArray(eyes)||eyes.length!==2||!d||d.length!==w*h*4)return false;\n const rx=Math.max(2,Math.round(face.w*w*.12)),ry=Math.max(2,Math.round(face.h*h*.09));\n const white=(x,y)=>{const k=(y*w+x)*4;return Math.min(d[k],d[k+1],d[k+2])>=248;};\n return eyes.some(p=>{\n  const l=Math.max(0,Math.floor(p.x*w)-rx),r=Math.min(w,Math.ceil(p.x*w)+rx),t=Math.max(0,Math.floor(p.y*h)-ry),b=Math.min(h,Math.ceil(p.y*h)+ry);\n  let n=0,bright=0,blocks=0;\n  for(let y=t;y<b;y++)for(let x=l;x<r;x++){n++;if(white(x,y)){bright++;if(x+1<r&&y+1<b&&white(x+1,y)&&white(x,y+1)&&white(x+1,y+1))blocks++;}}\n  return n>=30&&bright/n>=.035&&blocks>=Math.max(3,Math.ceil(n*.005));\n });\n}\nfunction psBlurBands(d,w,h,f){\n const values=[];\n for(const [a,b] of [[.18,.40],[.40,.61],[.61,.82]]){\n  const l=Math.max(1,Math.ceil((f.x+f.w*.18)*w)),r=Math.min(w-1,Math.floor((f.x+f.w*.82)*w)),t=Math.max(1,Math.ceil((f.y+f.h*a)*h)),bottom=Math.min(h-1,Math.floor((f.y+f.h*b)*h));\n  const gray=i=>.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];\n  let n=0,s=0,q=0;\n  for(let y=t;y<bottom;y++)for(let x=l;x<r;x++){const i=y*w+x,v=4*gray(i)-gray(i-1)-gray(i+1)-gray(i-w)-gray(i+w);s+=v;q+=v*v;n++;}\n  if(n>=40)values.push(Math.max(0,q/n-(s/n)**2));\n }\n return values;\n}\n\nengine.psTablet108=true;"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/MainActivity.java": [
+      [
+        " private void bindKeyboard(WebView view,Pc pc){",
+        " private boolean liveArchiveBusy=false;\n private void bindLiveOriginal(WebView view,Pc pc){\n  if(!androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.WEB_MESSAGE_LISTENER))return;\n  try{androidx.webkit.WebViewCompat.addWebMessageListener(view,\"PatenteLiveOriginal\",Collections.singleton(pc.origin()),(sender,message,origin,mainFrame,reply)->{\n   if(!mainFrame||sender!=web||active!=pc||!verified||isFinishing()||isDestroyed()||!sameOrigin(origin.toString(),pc)||!sameOrigin(view.getUrl(),pc)||liveArchiveBusy||captureArchive==null)return;\n   final String raw=message.getData();if(raw==null||raw.length()>6*1024*1024)return;\n   try{\n    JSONObject req=new JSONObject(raw);final String epoch=req.getString(\"epoch\"),surname=req.getString(\"surname\"),name=req.getString(\"name\"),jpeg=req.getString(\"jpeg\");\n    if(!epoch.matches(\"[a-f0-9]{32}\")||jpeg.length()<8||jpeg.length()>5600000)return;\n    final String binding=RecoveryBinding.hex(RecoveryBinding.digest(pc.token,surname,name));final int seq=generation;\n    liveArchiveBusy=true;final boolean[] once={false};\n    Runnable timeout=()->{if(!once[0]){once[0]=true;liveArchiveBusy=false;}};\n    monitor.postDelayed(timeout,2500);\n    try{view.evaluateJavascript(\"(function(){var s=document.getElementById('surname'),n=document.getElementById('firstName'),e=window.psAcquisitionEpoch&&window.psAcquisitionEpoch();return s&&n&&e?{surname:s.value.trim(),name:n.value.trim(),epoch:e}:null;})()\",answer->{\n     if(once[0])return;once[0]=true;monitor.removeCallbacks(timeout);\n     if(sender!=web||active!=pc||!verified||seq!=generation||isFinishing()||isDestroyed()){liveArchiveBusy=false;return;}\n     try{JSONObject current=new JSONObject(answer);if(!epoch.equals(current.getString(\"epoch\"))||!surname.equals(current.getString(\"surname\"))||!name.equals(current.getString(\"name\"))){liveArchiveBusy=false;return;}}\n     catch(Exception ignored){liveArchiveBusy=false;return;}\n     try{photoIO.execute(()->{\n      CaptureArchive.Entry entry=null;boolean ok=false;\n      try{\n       byte[] bytes=android.util.Base64.decode(jpeg,android.util.Base64.DEFAULT);\n       if(bytes.length<4||bytes.length>4*1024*1024||(bytes[0]&255)!=255||(bytes[1]&255)!=216||(bytes[bytes.length-2]&255)!=255||(bytes[bytes.length-1]&255)!=217)throw new IOException(\"JPEG non valido\");\n       android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options();o.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,o);\n       if(o.outWidth<1||o.outHeight<1||Math.max(o.outWidth,o.outHeight)>1800||!\"image/jpeg\".equals(o.outMimeType))throw new IOException(\"Fotogramma non valido\");\n       entry=captureArchive.begin(binding);\n       try(FileOutputStream out=new FileOutputStream(captureArchive.raw(entry))){out.write(bytes);out.getFD().sync();}\n       File checked=captureArchive.open(entry,binding);if(!checked.delete())throw new IOException(\"Pulizia temporanea non riuscita\");ok=true;\n      }catch(Exception ignored){captureArchive.discardImport(entry);}\n      final boolean saved=ok;runOnUiThread(()->{liveArchiveBusy=false;if(!saved&&sender==web&&active==pc&&!isFinishing())Toast.makeText(this,\"Fotogramma di recupero non archiviato. La pratica resta aperta.\",Toast.LENGTH_LONG).show();});\n     });}catch(java.util.concurrent.RejectedExecutionException ignored){liveArchiveBusy=false;}\n    });}catch(RuntimeException ignored){monitor.removeCallbacks(timeout);timeout.run();}\n   }catch(Exception ignored){}\n  });}catch(RuntimeException ignored){}\n }\n private void bindKeyboard(WebView view,Pc pc){"
+      ],
+      [
+        "bindDraftVault(web,pc);bindKeyboard(web,pc);",
+        "bindDraftVault(web,pc);bindKeyboard(web,pc);bindLiveOriginal(web,pc);"
+      ],
+      [
+        "   w.evaluateJavascript(penAsset(\"receipt-guard.js\"),null);",
+        "   w.evaluateJavascript(penAsset(\"receipt-guard.js\"),null);\n   w.evaluateJavascript(penAsset(\"live-original.js\"),null);"
+      ],
+      [
+        "if(!draftGate.idle()||chooser!=null||captureTicket.busy()||capturePermissionPending||pendingCamera!=null)",
+        "if(liveArchiveBusy||!draftGate.idle()||chooser!=null||captureTicket.busy()||capturePermissionPending||pendingCamera!=null)"
+      ],
+      [
+        "&&!capturePermissionPending&&draftGate.idle())allowed.run()",
+        "&&!capturePermissionPending&&!liveArchiveBusy&&draftGate.idle())allowed.run()"
+      ],
+      [
+        "if(!draftGate.idle()||migrationBusy||pageFailed",
+        "if(liveArchiveBusy||!draftGate.idle()||migrationBusy||pageFailed"
+      ],
+      [
+        "||capturePermissionPending||!draftGate.idle())return;",
+        "||capturePermissionPending||liveArchiveBusy||!draftGate.idle())return;"
+      ]
+    ],
+    "app/src/main/assets/update-idle.js": [
+      [
+        "  if(!root||hidden(root)",
+        "  if(window.psLiveArchivePending)return false;\n  if(!root||hidden(root)"
+      ]
+    ],
+    "app/src/main/assets/signature.js": [
+      [
+        " function sample(e){if(!valid(e)||near(e))return;emit('pointermove',e);remember(e);}",
+        " function sample(e){if(!valid(e)||near(e))return;emit('pointermove',e);remember(e);}\n function replay(p,e){if(p.pointerId===active&&(p.clientX!==e.clientX||p.clientY!==e.clientY))sample(p);}"
+      ],
+      [
+        "  const replay=p=>{if(p.pointerId===active&&(p.clientX!==e.clientX||p.clientY!==e.clientY))sample(p);};\n  if(samples.length>4){const n=samples.length;replay(samples[0]);replay(samples[Math.floor(n/3)]);replay(samples[Math.floor(2*n/3)]);replay(samples[n-1]);}\n  else for(const p of samples)replay(p);",
+        "  if(samples.length>4){const n=samples.length;replay(samples[0],e);replay(samples[Math.floor(n/3)],e);replay(samples[Math.floor(2*n/3)],e);replay(samples[n-1],e);}\n  else for(const p of samples)replay(p,e);"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/TabletUpdates.java": [
+      [
+        "return \"1.0.33\";",
+        "return \"1.0.34\";"
+      ]
+    ],
+    "app/build.gradle": [
+      [
+        "versionCode 34; versionName '1.0.33'",
+        "versionCode 35; versionName '1.0.34'"
+      ]
+    ]
+  },
+  "files": {
+    "app/src/main/assets/live-original.js": "(()=>{\n 'use strict';\n function sameIdentity(a,b){return !!a&&!!b&&a.epoch===b.epoch&&a.surname===b.surname&&a.name===b.name&&/^[a-f0-9]{32}$/.test(a.epoch)&&a.surname.length>0&&a.surname.length<=80&&a.name.length>0&&a.name.length<=80;}\n function frameSize(w,h){if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1)return null;const scale=Math.min(1,1800/Math.max(w,h));return {w:Math.max(1,Math.round(w*scale)),h:Math.max(1,Math.round(h*scale))};}\n if(typeof module==='object'&&module.exports){module.exports={sameIdentity,frameSize};return;}\n if(window.top!==window||window.psLiveOriginalBound||!window.PatenteLiveOriginal?.postMessage)return;\n const d=document,by=id=>d.getElementById(id),root=by('captureScreen'),video=by('cameraVideo'),button=by('takePhoto'),panel=by('cameraPanel');\n if(!root||!video||!button||!panel)return;\n const identity=()=>({epoch:window.psAcquisitionEpoch?.(),surname:by('surname')?.value?.trim()||'',name:by('firstName')?.value?.trim()||''});\n window.psLiveOriginalBound=true;window.psLiveArchivePending=false;\n button.addEventListener('click',e=>{\n  if(!e.isTrusted||window.psLiveArchivePending||button.disabled||root.classList.contains('hidden')||panel.classList.contains('hidden')||video.readyState<2||!video.srcObject)return;\n  const who=identity(),size=frameSize(video.videoWidth,video.videoHeight);if(!sameIdentity(who,who)||!size)return;\n  const c=d.createElement('canvas');c.width=size.w;c.height=size.h;\n  let done=false,timer;\n  const finish=()=>{if(done)return;done=true;clearTimeout(timer);c.width=0;c.height=0;window.psLiveArchivePending=false;};\n  window.psLiveArchivePending=true;timer=setTimeout(finish,10000);\n  try{\n   c.getContext('2d',{alpha:false}).drawImage(video,0,0,size.w,size.h);\n   c.toBlob(blob=>{\n    c.width=0;c.height=0;if(done||!blob||blob.size<4||blob.size>4*1024*1024||!sameIdentity(who,identity())){finish();return;}\n    const r=new FileReader();r.onerror=finish;r.onabort=finish;r.onload=()=>{\n     try{if(!done&&sameIdentity(who,identity())&&typeof r.result==='string'&&r.result.startsWith('data:image/jpeg;base64,'))window.PatenteLiveOriginal.postMessage(JSON.stringify({...who,jpeg:r.result.slice(23)}));}\n     catch(_){}finally{finish();}\n    };r.readAsDataURL(blob);\n   },'image/jpeg',.88);\n  }catch(_){finish();}\n },true);\n})();\n",
+    "tests/supervisor.test.cjs": "'use strict';\nconst fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');\nconst src=fs.readFileSync('app/src/main/assets/photo-background.js','utf8');\nconst ctx={validFace:f=>!!f&&f.w>0&&f.h>0};vm.createContext(ctx);\nvm.runInContext(src.slice(src.indexOf('// BlazeFace\\'s six coarse points'),src.indexOf('engine.psTablet108=true;'))+';this.geo=psLandmarkGeometry;this.glare=psEyeGlare;this.blur=psBlurBands;',ctx);\nconst {sameIdentity,frameSize}=require('../app/src/main/assets/live-original.js');\nlet n=0;function check(v){assert(v);n++;}\nconst f={x:.25,y:.20,w:.5,h:.50},w=260,h=315;\nfor(let i=0;i<1000;i++){\n const p=[{x:.39,y:.35},{x:.61,y:.35+(i%9-4)*.005},{x:.50,y:.43},{x:.5,y:.53},{x:.27,y:.43},{x:.73,y:.43}];\n const g=ctx.geo(p,f,w,h,.9);check(g&&Math.abs(g.roll-Math.atan2((p[1].y-p[0].y)*h,.22*w)*180/Math.PI)<1e-8);\n check(ctx.geo(p,f,w,h,.4)===null);check(ctx.geo(p.slice(0,5),f,w,h,.9)===null);\n check(ctx.geo(p.map((q,j)=>j===2?{x:.95,y:q.y}:q),f,w,h,.9)===null);\n const a={epoch:'a'.repeat(32),name:'Mario',surname:'Rossi'};\n check(sameIdentity(a,a));check(!sameIdentity(a,{...a,epoch:'b'.repeat(32)}));check(!sameIdentity(a,{...a,surname:'Verdi'}));\n const s=frameSize(1920+i,1080+i);check(s.w===1800&&s.h>0&&s.h<=1800);\n}\nconst d=new Uint8ClampedArray(w*h*4).fill(100),eyes=[{x:.39,y:.35},{x:.61,y:.35}];\ncheck(!ctx.glare(d,w,h,f,eyes));\nfor(let y=106;y<114;y++)for(let x=98;x<106;x++)for(let k=0;k<3;k++)d[(y*w+x)*4+k]=255;\ncheck(ctx.glare(d,w,h,f,eyes));\nd.fill(100);check(ctx.blur(d,w,h,f).every(x=>x===0));\nfor(let y=0;y<h;y++)for(let x=0;x<w;x++)for(let k=0;k<3;k++)d[(y*w+x)*4+k]=(x+y)%2?100:180;\ncheck(ctx.blur(d,w,h,f).every(x=>x>100));\ncheck(frameSize(0,10)===null);check(!sameIdentity(null,null));\nconsole.log('Landmark geometry, multi-band detail and live recovery guards:',n,'assertions passed');\n"
+  }
+}

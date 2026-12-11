@@ -1,0 +1,3 @@
+# Patente Studio Tablet 1.0.34 — agency pilot
+
+Conservative background shadow pass, six-point facial geometry and advisory tilt/glare, multi-band detail, local encrypted live recovery frame, update guard during archive writing, pen event allocation reduction. Synthetic tests only for new vision and live bridge. No automatic rotation or eye closure. Physical Android and PC stored JPEG readback not verified. Synthetic regression and original Android signature verified. Local portrait comparison used an alternate runtime; Android WebView and physical devices still require validation. No client images included. No PC or website release changes. Prior packages retained.

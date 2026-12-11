@@ -42,7 +42,7 @@ jobs:
           print('Base size:',len(raw),'Git blob:',blob,'SHA256:',hashlib.sha256(raw).hexdigest())
           assert len(raw)==spec['base_size']==78973, ('length mismatch',len(raw),spec['base_size'])
           assert blob==spec['base_blob']=='b017b33aedb70b808ea46a9f679c3a378ba3726a', ('blob mismatch',blob,repr(spec['base_blob']))
-          assert hashlib.sha256(raw).hexdigest()==spec['base_sha256']=='f906f6ada78231b037ddb41c828b0f2ca8fa78ff209eb2663f3bcce7010654a0
+          assert hashlib.sha256(raw).hexdigest()==spec['base_sha256']=="f906f6ada78231b037ddb41c828b0f2ca8fa78ff209eb2663f3bcce7010654a0", 'source SHA256 mismatch'
           dest=pathlib.Path('/tmp/ps135')
           def safe(name):
               p=(dest/name).resolve()

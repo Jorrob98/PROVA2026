@@ -1,0 +1,46 @@
+{
+  "version": "1.0.35",
+  "base_size": 78973,
+  "base_blob": "b017b33aedb70b808ea46a9f679c3a378ba3726a",
+  "base_sha256": "f906f6ada78231b037ddb41c828b0f2ca8fa78ff209eb2663f3bcce7010654a0",
+  "patches": {
+    "app/src/main/java/it/jorrob/patentetab/MainActivity.java": [
+      [
+        "final boolean saved=ok;runOnUiThread(()->{liveArchiveBusy=false;if(!saved&&sender==web&&active==pc&&!isFinishing())Toast.makeText(this,\"Fotogramma di recupero non archiviato. La pratica resta aperta.\",Toast.LENGTH_LONG).show();});",
+        "final boolean saved=ok;runOnUiThread(()->{liveArchiveBusy=false;if(sender==web&&active==pc&&!isFinishing()&&!isDestroyed()){try{reply.postMessage(new JSONObject().put(\"epoch\",epoch).put(\"ok\",saved).toString());}catch(Exception ignored){}if(!saved)Toast.makeText(this,\"Originale non archiviato. La pratica resta aperta.\",Toast.LENGTH_LONG).show();}});"
+      ]
+    ],
+    "app/src/main/assets/photo-background.js": [
+      [
+        "  const finalQuality=psPhotoMetrics(c,f);",
+        "  const finalPixels=g.getImageData(0,0,c.width,c.height).data;\n  const finalQuality=psPhotoMetrics(c,f,finalPixels);"
+      ],
+      [
+        "psEyeGlare(g.getImageData(0,0,c.width,c.height).data,c.width,c.height,f,landmarks.eyes)",
+        "psEyeGlare(finalPixels,c.width,c.height,f,landmarks.eyes)"
+      ],
+      [
+        " const detail=psGuideDetail({data:d},w,h,face),bands=psBlurBands(d,w,h,face);",
+        " const detail=psGuideDetail({data:d},w,h,face),bands=Number.isFinite(detail)&&detail>=12&&detail<18?psBlurBands(d,w,h,face):[];"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/TabletUpdates.java": [
+      [
+        "return \"1.0.34\";",
+        "return \"1.0.35\";"
+      ]
+    ],
+    "app/build.gradle": [
+      [
+        "versionCode 35; versionName '1.0.34'",
+        "versionCode 36; versionName '1.0.35'"
+      ]
+    ]
+  },
+  "files": {
+    "tests/exact-shutter.test.cjs": "'use strict';\nconst assert=require('node:assert/strict'),{observeCapture,sameIdentity,jpegPayload}=require('../app/src/main/assets/live-original.js');\nlet n=0;function check(v){assert(v);n++;}\nconst video={},size={w:1800,h:1013},jpeg='data:image/jpeg;base64,/9j/AAAA';\nfor(let i=0;i<1000;i++){\n class C{constructor(){this.width=size.w;this.height=size.h;}toDataURL(){return jpeg;}}\n class G{constructor(c){this.canvas=c;}drawImage(){return 123;}}\n const d=G.prototype.drawImage,e=C.prototype.toDataURL,c=new C(),other=new C(),seen=[];\n const stop=observeCapture(video,size,G.prototype,C.prototype,x=>seen.push(x));\n check(new G(other).drawImage({},0,0,size.w,size.h)===123);\n check(other.toDataURL('image/jpeg',.88)===jpeg&&seen.length===0);\n new G(c).drawImage(video,0,0,size.w,size.h);\n check(c.toDataURL('image/png',.88)===jpeg&&seen.length===0);\n check(c.toDataURL('image/jpeg',.88)===jpeg&&seen.length===1&&seen[0]===jpeg.slice(23));\n c.toDataURL('image/jpeg',.88);check(seen.length===1);\n check(stop()&&G.prototype.drawImage===d&&C.prototype.toDataURL===e);\n}\ncheck(!sameIdentity({epoch:'a'.repeat(32)}, {epoch:'a'.repeat(32)}));check(jpegPayload('data:image/jpeg;base64,AAAAAAAA')===null);\nconsole.log('Exact shutter capture observer:',n,'assertions passed');\n"
+  },
+  "replace_files": {
+    "app/src/main/assets/live-original.js": "(()=>{\n 'use strict';\n function sameIdentity(a,b){return !!a&&!!b&&typeof a.epoch==='string'&&typeof a.name==='string'&&typeof a.surname==='string'&&a.epoch===b.epoch&&a.surname===b.surname&&a.name===b.name&&/^[a-f0-9]{32}$/.test(a.epoch)&&a.surname.length>0&&a.surname.length<=80&&a.name.length>0&&a.name.length<=80;}\n function frameSize(w,h){if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1)return null;const scale=Math.min(1,1800/Math.max(w,h));return {w:Math.max(1,Math.round(w*scale)),h:Math.max(1,Math.round(h*scale))};}\n function jpegPayload(s){if(typeof s!=='string'||!s.startsWith('data:image/jpeg;base64,'))return null;const x=s.slice(23);if(x.length<8||x.length>5600000||x.length%4||!x.startsWith('/9j/')||!/^[A-Za-z0-9+/]+={0,2}$/.test(x))return null;return x;}\n // Only observe the same canvas which receives the full video frame and\n // produces the editor's JPEG, during the trusted shutter event's task.\n // Never take a second picture or encode another JPEG.\n function observeCapture(video,size,drawProto,canvasProto,onJpeg){\n  const draw=drawProto.drawImage,encode=canvasProto.toDataURL;\n  let active=true,used=false,marked=new WeakSet();\n  function watchDraw(...args){\n   const out=draw.apply(this,args);\n   if(active&&!used&&args.length===5&&args[0]===video&&args[1]===0&&args[2]===0&&args[3]===size.w&&args[4]===size.h&&this.canvas?.width===size.w&&this.canvas?.height===size.h)marked.add(this.canvas);\n   return out;\n  }\n  function watchEncode(...args){\n   const out=encode.apply(this,args);\n   if(active&&!used&&marked.has(this)&&args[0]==='image/jpeg'&&args[1]===.88&&this.width===size.w&&this.height===size.h){\n    const jpeg=jpegPayload(out);if(jpeg){used=true;try{onJpeg(jpeg);}catch(_){}}\n   }\n   return out;\n  }\n  function stop(){active=false;if(drawProto.drawImage===watchDraw)drawProto.drawImage=draw;if(canvasProto.toDataURL===watchEncode)canvasProto.toDataURL=encode;return used;}\n  try{drawProto.drawImage=watchDraw;canvasProto.toDataURL=watchEncode;}catch(e){stop();throw e;}\n  return stop;\n }\n if(typeof module==='object'&&module.exports){module.exports={sameIdentity,frameSize,jpegPayload,observeCapture};return;}\n if(window.top!==window||window.psLiveOriginalBound||!window.PatenteLiveOriginal?.postMessage)return;\n const d=document,by=id=>d.getElementById(id),root=by('captureScreen'),video=by('cameraVideo'),button=by('takePhoto'),panel=by('cameraPanel'),editor=by('photoEditor');\n if(!root||!video||!button||!panel||!editor)return;\n const identity=()=>({epoch:window.psAcquisitionEpoch?.(),surname:by('surname')?.value?.trim()||'',name:by('firstName')?.value?.trim()||''});\n const status=d.createElement('p');status.setAttribute('role','status');status.hidden=true;editor.append(status);\n let waiting=null,timer;\n const report=(who,msg)=>{if(sameIdentity(who,identity())){status.textContent=msg;status.hidden=false;}};\n function finish(who,msg){if(waiting!==who)return;clearTimeout(timer);waiting=null;window.psLiveArchivePending=false;report(who,msg);}\n window.psLiveOriginalBound=true;window.psLiveArchivePending=false;\n window.PatenteLiveOriginal.onmessage=e=>{\n  try{const a=JSON.parse(e.data);if(waiting&&a.epoch===waiting.epoch&&typeof a.ok==='boolean')finish(waiting,a.ok?'Originale dello scatto archiviato e verificato (30 minuti).':'Originale non archiviato: conserva la fotografia.');}catch(_){}\n };\n button.addEventListener('click',e=>{\n  if(!e.isTrusted||window.psLiveArchivePending||button.disabled||root.classList.contains('hidden')||panel.classList.contains('hidden')||video.readyState<2||!video.srcObject)return;\n  const who=identity(),size=frameSize(video.videoWidth,video.videoHeight);if(!sameIdentity(who,who)||!size)return;\n  waiting=who;window.psLiveArchivePending=true;report(who,'Verifica del recupero dello scatto…');\n  timer=setTimeout(()=>finish(who,'Recupero non confermato: conserva la fotografia.'),15000);\n  try{\n   const stop=observeCapture(video,size,CanvasRenderingContext2D.prototype,HTMLCanvasElement.prototype,jpeg=>{\n    if(waiting!==who||!sameIdentity(who,identity())){finish(who,'Identità della pratica cambiata.');return;}\n    try{window.PatenteLiveOriginal.postMessage(JSON.stringify({...who,jpeg}));}catch(_){finish(who,'Originale non archiviato: conserva la fotografia.');}\n   });\n   setTimeout(()=>{if(!stop())finish(who,'Recupero non disponibile con questa versione PC: conserva la fotografia.');},0);\n  }catch(_){finish(who,'Recupero non disponibile: conserva la fotografia.');}\n },true);\n})();\n"
+  }
+}

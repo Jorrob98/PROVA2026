@@ -1,0 +1,109 @@
+{
+  "version": "1.0.33",
+  "base_size": 71094,
+  "base_blob": "169c0e69ce17bfe414e193ccdd6e2cbf34d11878",
+  "base_sha256": "111a572cb88269653d21c15fa92f902e9bcf6225a97c878700e58b79d2c29019",
+  "patches": {
+    "app/src/main/assets/receipt-guard.js": [
+      [
+        " function wrapFetch(original,origin,report){",
+        " // Preserve requested quality whenever it already meets the tablet budget.\n // At most five encodes, always from the unchanged canvas; no repeated JPEG decoding.\n function fitJpeg(encode,quality,limit=35000){\n  const first=encode('image/jpeg',quality),bytes=jpegBytes(first);\n  if(bytes===null||bytes<=limit)return {data:first,bytes,attempts:1,within:bytes!==null&&bytes<=limit};\n  const q=Number.isFinite(quality)&&quality>=0&&quality<=1?quality:.92;\n  let attempts=1;\n  for(const delta of [.08,.16,.24,.32]){\n   const next=Math.max(.55,q-delta);\n   if(next>=q)break;\n   const candidate=encode('image/jpeg',next),n=jpegBytes(candidate);attempts++;\n   if(n!==null&&n>0&&n<=limit)return {data:candidate,bytes:n,attempts,within:true};\n   if(next===.55)break;\n  }\n  // The PC owns the final encoder. If the safe quality floor is insufficient,\n  // keep the original candidate rather than handing it a heavily degraded JPEG.\n  return {data:first,bytes,attempts,within:false};\n }\n function wrapFetch(original,origin,report){"
+      ],
+      [
+        "module.exports={goodReceipt,jpegBytes,wrapFetch}",
+        "module.exports={goodReceipt,jpegBytes,fitJpeg,wrapFetch}"
+      ],
+      [
+        "   const data=encode(type,quality);\n   if(type==='image/jpeg'){\n    const n=jpegBytes(data);\n    if(n!==null)status.textContent='JPEG tablet: '+(n/1000).toFixed(1)+' KB · verifica finale sul PC';\n   }\n   return data;",
+        "   if(type!=='image/jpeg'||photo.width!==260||photo.height!==315)return encode(type,quality);\n   const r=fitJpeg(encode,quality);\n   if(r.bytes!==null)status.textContent='JPEG tablet: '+(r.bytes/1000).toFixed(1)+' KB · '+(r.within?'entro il limite; verifica finale sul PC':'ricompressione finale affidata al PC');\n   return r.data;"
+      ]
+    ],
+    "app/src/main/assets/photo-background.js": [
+      [
+        "  if(core||hair>=.06||skin>=.10||face>=.06||cloth>=.13||other>=.18){protect[i]=1;continue;}",
+        "  const headEdge=x+.5>=left-(right-left)*.32&&x+.5<=right+(right-left)*.32&&y+.5>=top-(bottom-top)*.55&&y+.5<=bottom+(bottom-top)*.12;\n  // A small additional protection zone for plausible weak hair/ear evidence.\n  const weakEdge=headEdge&&bg<.88&&(hair>=.035||skin>=.04||face>=.035);\n  if(core||weakEdge||hair>=.06||skin>=.10||face>=.06||cloth>=.13||other>=.18){protect[i]=1;continue;}"
+      ],
+      [
+        "engine:'ai',quality:psPhotoMetrics(c,box,d)",
+        "engine:'ai',quality:null"
+      ],
+      [
+        " const checked=verifyFrame(await engine.detectFace(c),predicted);\n try{return await auditRendered",
+        " try{const checked=verifyFrame(await engine.detectFace(c),predicted);return await auditRendered"
+      ],
+      [
+        "sample.width=Math.max(1,Math.round(w0*scale));sample.height=Math.max(1,Math.round(h0*scale));",
+        "const sw=Math.max(1,Math.round(w0*scale)),sh=Math.max(1,Math.round(h0*scale));if(sample.width!==sw||sample.height!==sh){sample.width=sw;sample.height=sh;}"
+      ],
+      [
+        "finally{running=false;if(active())schedule();else stop();}",
+        "finally{running=false;if(active())schedule(last==='ready'&&streak>=2?2000:1250);else stop();}"
+      ]
+    ],
+    "app/src/main/assets/signature.js": [
+      [
+        " function sample(e){if(!valid(e))return; if(last&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<0.35)return;emit('pointermove',e);last={x:e.clientX,y:e.clientY};}",
+        " function near(e){if(!last)return false;const dx=e.clientX-last.x,dy=e.clientY-last.y;return dx*dx+dy*dy<.1225;}\n function remember(e){if(last){last.x=e.clientX;last.y=e.clientY;}else last={x:e.clientX,y:e.clientY};}\n function sample(e){if(!valid(e)||near(e))return;emit('pointermove',e);remember(e);}"
+      ],
+      [
+        "  if(samples.length>4){const n=samples.length;samples=[samples[0],samples[Math.floor(n/3)],samples[Math.floor(2*n/3)],samples[n-1]];}\n  for(const p of samples){if(p.pointerId===active&&(p.clientX!==e.clientX||p.clientY!==e.clientY))sample(p);}\n  if(last&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<0.35){reject(e);return;}last={x:e.clientX,y:e.clientY};",
+        "  const replay=p=>{if(p.pointerId===active&&(p.clientX!==e.clientX||p.clientY!==e.clientY))sample(p);};\n  if(samples.length>4){const n=samples.length;replay(samples[0]);replay(samples[Math.floor(n/3)]);replay(samples[Math.floor(2*n/3)]);replay(samples[n-1]);}\n  else for(const p of samples)replay(p);\n  if(near(e)){reject(e);return;}remember(e);"
+      ]
+    ],
+    "app/src/main/assets/operator-flow.js": [
+      [
+        "action('Recupera foto interrotta','recover')",
+        "action('Recupera originale (anche dopo il salvataggio)','recover')"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/CaptureArchive.java": [
+      [
+        " synchronized void discardEmpty(Entry e){",
+        " /** A gallery copy is disposable on failure: the provider's source remains unchanged.\n  * Never delete a sealed record or an unrelated archive entry. */\n synchronized void discardImport(Entry e){if(e==null)return;File r=raw(e);if(!sealed(e).exists()&&r.isFile()&&r.delete())metadata(e.id).delete();}\n synchronized void discardEmpty(Entry e){"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/MainActivity.java": [
+      [
+        " private void archiveError(ValueCallback<Uri[]> owner){",
+        " private void archiveGallery(ValueCallback<Uri[]> owner,Uri uri,String binding){\n  if(captureArchive==null||binding==null||!\"content\".equals(uri.getScheme())){deliverBound(owner,uri,null,binding);return;}\n  try{photoIO.execute(()->{\n   CaptureArchive.Entry entry=null;\n   try{\n    if(!\"image/jpeg\".equalsIgnoreCase(getContentResolver().getType(uri)))throw new IOException(\"Formato non archiviabile\");\n    entry=captureArchive.begin(binding);\n    try(InputStream in=getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(captureArchive.raw(entry))){\n     if(in==null)throw new IOException(\"Originale non disponibile\");\n     GalleryCopy.copy(in,out,RecoveryBinding.MAX);out.getFD().sync();\n    }\n    final CaptureArchive.Entry savedEntry=entry;\n    File checked=captureArchive.open(savedEntry,binding);checked.delete();\n    runOnUiThread(()->{if(chooser==owner&&validChooser())openArchived(owner,savedEntry,binding,false);});\n   }catch(Exception e){captureArchive.discardImport(entry);runOnUiThread(()->{if(chooser==owner&&validChooser()){Toast.makeText(this,\"Originale non archiviato sul tablet; conserva la foto nella galleria.\",Toast.LENGTH_LONG).show();deliverBound(owner,uri,null,binding);}});}\n  });}catch(java.util.concurrent.RejectedExecutionException ignored){cancelChooser();}\n }\n private void archiveError(ValueCallback<Uri[]> owner){"
+      ],
+      [
+        "if(data!=null&&data.getData()!=null&&nativeUri==null){deliverBound(cb,data.getData(),null,binding);return;}",
+        "if(data!=null&&data.getData()!=null&&nativeUri==null){archiveGallery(cb,data.getData(),binding);return;}"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/TabletUpdates.java": [
+      [
+        "return \"1.0.32\";",
+        "return \"1.0.33\";"
+      ],
+      [
+        " private PackageInfo installed() throws Exception{",
+        " private void reportInstalled(){\n  try{\n   SharedPreferences p=a.getSharedPreferences(\"update-outcome\",Context.MODE_PRIVATE);int target=p.getInt(\"target\",0);\n   if(target>0&&installed().versionCode>=target){\n    String actual=installed().versionName;p.edit().remove(\"target\").apply();\n    Toast.makeText(a,\"Aggiornamento verificato: Patente Studio \"+actual,Toast.LENGTH_LONG).show();\n   }\n  }catch(Exception ignored){}\n }\n private PackageInfo installed() throws Exception{"
+      ],
+      [
+        "f.lastModified()<cutoff)f.delete();}}",
+        "f.lastModified()<cutoff)f.delete();}reportInstalled();}"
+      ],
+      [
+        "if(request==INSTALL_APK){if(installerOpen){installerOpen=false;if(pending!=null){pending.delete();pending=null;}}return true;}",
+        "if(request==INSTALL_APK){if(installerOpen){installerOpen=false;if(pending!=null){pending.delete();pending=null;}reportInstalled();}return true;}"
+      ],
+      [
+        "i.putExtra(Intent.EXTRA_RETURN_RESULT,true);installerOpen=true;",
+        "i.putExtra(Intent.EXTRA_RETURN_RESULT,true);PackageInfo target=a.getPackageManager().getPackageArchiveInfo(pending.getAbsolutePath(),0);if(target==null||target.versionCode<=installed().versionCode)throw new IOException(\"Versione non valida\");if(!a.getSharedPreferences(\"update-outcome\",Context.MODE_PRIVATE).edit().putInt(\"target\",target.versionCode).commit())throw new IOException(\"Verifica aggiornamento non registrata\");installerOpen=true;"
+      ]
+    ],
+    "app/build.gradle": [
+      [
+        "versionCode 33; versionName '1.0.32'",
+        "versionCode 34; versionName '1.0.33'"
+      ]
+    ]
+  },
+  "files": {
+    "app/src/main/java/it/jorrob/patentetab/GalleryCopy.java": "package it.jorrob.patentetab;\nimport java.io.*;\n/** Bounded, streaming copy; never changes the source stream. */\nfinal class GalleryCopy {\n static long copy(InputStream in,OutputStream out,long limit)throws IOException{\n  if(limit<1)throw new IOException(\"Limite non valido\");\n  byte[] b=new byte[32768];long total=0;int n,empty=0;\n  while((n=in.read(b))!=-1){\n   if(n==0){if(++empty>=16)throw new IOException(\"Lettura interrotta\");continue;}\n   empty=0;if(n>limit-total)throw new IOException(\"Originale troppo grande\");\n   out.write(b,0,n);total+=n;\n  }\n  if(total<4)throw new IOException(\"Originale incompleto\");return total;\n }\n private GalleryCopy(){}\n}\n",
+    "tests/GalleryCopyTest.java": "package it.jorrob.patentetab;\nimport java.io.*;import java.util.*;\nfinal class GalleryCopyTest{\n public static void main(String[] args)throws Exception{\n  int n=0;Random r=new Random(42);\n  for(int size:new int[]{4,5,100,32767,32768,32769,100000,1000000}){\n   byte[] b=new byte[size];r.nextBytes(b);ByteArrayOutputStream o=new ByteArrayOutputStream();\n   if(GalleryCopy.copy(new ByteArrayInputStream(b),o,size)!=size||!Arrays.equals(b,o.toByteArray()))throw new AssertionError();n++;\n   try{GalleryCopy.copy(new ByteArrayInputStream(b),new ByteArrayOutputStream(),size-1);throw new AssertionError();}catch(IOException expected){n++;}\n  }\n  try{GalleryCopy.copy(new ByteArrayInputStream(new byte[3]),new ByteArrayOutputStream(),10);throw new AssertionError();}catch(IOException expected){n++;}\n  InputStream stuck=new InputStream(){public int read(){return 0;}public int read(byte[] b){return 0;}};\n  try{GalleryCopy.copy(stuck,new ByteArrayOutputStream(),10);throw new AssertionError();}catch(IOException expected){n++;}\n  System.out.println(\"Gallery copy: \"+n+\" assertions passed\");\n }\n}\n",
+    "tests/jpeg-fit.test.cjs": "'use strict';\nconst assert=require('node:assert/strict'),{fitJpeg,jpegBytes}=require('../app/src/main/assets/receipt-guard.js');\nconst data=n=>'data:image/jpeg;base64,'+Buffer.alloc(n).toString('base64');\nlet count=0;function check(v){assert(v);count++;}\nfor(let k=0;k<200;k++){\n const small=data(10000+k);let calls=0;\n let r=fitJpeg(()=>{calls++;return small},.9);check(r.data===small&&r.within&&calls===1);\n const first=data(36000+k);calls=0;\n r=fitJpeg((_,q)=>{calls++;return q>.8?first:data(30000+k)},.9);check(r.within&&r.bytes===30000+k&&calls===3);\n calls=0;r=fitJpeg(()=>{calls++;return first},.9);check(!r.within&&r.data===first&&calls===5);\n const exact=data(35000);r=fitJpeg(()=>exact,.9);check(r.within&&r.bytes===35000);\n}\ncheck(!fitJpeg(()=> 'data:image/png;base64,AAAA',.9).within);\nconsole.log('JPEG budget regression:',count,'assertions passed');\n"
+  }
+}

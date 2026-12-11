@@ -1,0 +1,3 @@
+# Patente Studio Tablet 1.0.33 — agency pilot
+
+Bounded tablet JPEG fitting; PC still owns final JPEG and receipt guard. Conservative head-edge protection, encrypted recovery for eligible gallery JPEGs, reduced preview allocations, pen event optimization and installed-version confirmation on next launch. Physical Android, live-camera original recovery, eye closure and landmark-based roll remain unverified or unimplemented. Synthetic regression and original Android signature verified. Local portrait comparison used an alternate runtime; Android WebView and physical devices still require validation. No client images included. No PC or website release changes. Prior packages retained.

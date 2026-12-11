@@ -1,0 +1,49 @@
+{
+  "version": "1.0.32",
+  "base_size": 69878,
+  "base_blob": "bb6b69510aa790cbd1c656f03b766723ae94bb69",
+  "base_sha256": "5ffa6efbf47beb1b9d3be09140e4001041343bf66b632e75837b10a0866f48cb",
+  "patches": {
+    "app/src/main/assets/photo-background.js": [
+      [
+        "  psWithSegment(model,c,r=>{planFrame(c.width,c.height,f,r);return true;},onStatus);\n  return result;",
+        "  psWithSegment(model,c,r=>{planFrame(c.width,c.height,f,r);return true;},onStatus);\n  // Report measurements from the final-size rendered image, not the larger intermediate crop.\n  const finalQuality=psPhotoMetrics(c,f);\n  if(!finalQuality)throw Error('Controllo finale della fotografia non disponibile: conserva l’originale.');\n  result.quality=finalQuality;\n  return result;"
+      ],
+      [
+        " let eyeN=0,eyeClip=0;",
+        " let eyeN=0,eyeClip=0,eyeCluster=0,pairedRows=0,shadowRows=0;\n let eyeTop,eyeBottom;"
+      ],
+      [
+        " const mid=(x0+x1)/2;\n for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){",
+        " const mid=(x0+x1)/2;\n eyeTop=Math.max(y0,Math.ceil((face.y+face.h*.20)*h));eyeBottom=Math.min(y1,Math.ceil((face.y+face.h*.50)*h));\n const white=(x,y)=>{const j=4*(y*w+x);return Math.min(d[j],d[j+1],d[j+2])>=248;};\n for(let y=y0;y<y1;y++){let rl=0,rr=0,cl=0,cr=0;\n for(let x=x0;x<x1;x++){"
+      ],
+      [
+        "if(x<mid){left+=v;nl++;lightHist[0][Math.round(v)]++;}else{right+=v;nr++;lightHist[1][Math.round(v)]++;}",
+        "if(x<mid){left+=v;nl++;rl+=v;cl++;lightHist[0][Math.round(v)]++;}else{right+=v;nr++;rr+=v;cr++;lightHist[1][Math.round(v)]++;}"
+      ],
+      [
+        "  if(y>=(face.y+face.h*.20)*h&&y<(face.y+face.h*.50)*h){eyeN++;if(Math.min(d[i],d[i+1],d[i+2])>=248)eyeClip++;}\n }",
+        "  if(y>=eyeTop&&y<eyeBottom){eyeN++;if(white(x,y)){eyeClip++;if(x+1<x1&&y+1<eyeBottom&&white(x+1,y)&&white(x,y+1)&&white(x+1,y+1))eyeCluster++;}}\n }\n if(cl&&cr){pairedRows++;if(Math.abs(rl/cl-rr/cr)>30)shadowRows++;}\n }"
+      ],
+      [
+        " if(Math.abs(left/nl-right/nr)>42||shadowDelta>36)warnings.push('Illuminazione non uniforme: orienta la luce frontalmente');\n if(eyeN>=40&&eyeClip>=6&&eyeClip/eyeN>=.025)warnings.push('Possibile riflesso nella zona degli occhi: controlla e ripeti se necessario');",
+        " if((Math.abs(left/nl-right/nr)>42||shadowDelta>36)&&pairedRows>0&&shadowRows/pairedRows>=.55)warnings.push('Illuminazione non uniforme: orienta la luce frontalmente');\n if(eyeN>=40&&eyeClip>=6&&eyeClip/eyeN>=.025&&eyeCluster>=Math.max(2,Math.ceil(eyeN*.004)))warnings.push('Possibile riflesso nella zona degli occhi: controlla e ripeti se necessario');"
+      ]
+    ],
+    "app/build.gradle": [
+      [
+        "versionCode 32; versionName '1.0.31'",
+        "versionCode 33; versionName '1.0.32'"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/TabletUpdates.java": [
+      [
+        "return \"1.0.31\";",
+        "return \"1.0.32\";"
+      ]
+    ]
+  },
+  "files": {
+    "tests/final-quality.test.cjs": "'use strict';\nconst fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');\nconst src=fs.readFileSync('app/src/main/assets/photo-background.js','utf8');\nconst ctx={validFace:()=>true,psGuideDetail:()=>30};vm.createContext(ctx);\nvm.runInContext(src.slice(src.indexOf('function psPhotoMetrics('),src.indexOf('engine.psTablet108=true;'))+';this.metrics=psPhotoMetrics;',ctx);\nlet n=0;const face={x:.25,y:.20,w:.5,h:.50};\nfor(const [w,h] of [[130,157],[260,315],[520,630]])for(let offset=0;offset<16;offset++){\n const c={width:w,height:h},d=new Uint8ClampedArray(w*h*4);\n const fill=v=>d.fill(v),pixel=(x,y,v)=>{for(let k=0;k<3;k++)d[(y*w+x)*4+k]=v;};\n const warnings=()=>Array.from(ctx.metrics(c,face,d).warnings).join(' ');\n fill(65+offset);assert(!warnings().includes('Illuminazione non uniforme'));n++;\n fill(100);for(let y=0;y<h;y++)for(let x=Math.floor(w/2);x<w;x++)pixel(x,y,175);\n assert(warnings().includes('Illuminazione non uniforme'));n++;\n fill(100);for(let y=Math.ceil(h*.30);y<h*.45;y+=2)for(let x=Math.ceil(w*.36);x<w*.64;x+=2)pixel(x,y,255);\n assert(!warnings().includes('Possibile riflesso'));n++;\n for(let y=Math.ceil(h*.32);y<h*.39;y++)for(let x=Math.ceil(w*.40);x<w*.48;x++)pixel(x,y,255);\n assert(warnings().includes('Possibile riflesso'));n++;\n fill(100);for(let y=Math.ceil(h*.29);y<h*.36;y++)for(let x=Math.floor(w/2);x<w;x++)pixel(x,y,245);\n assert(!warnings().includes('Illuminazione non uniforme'));n++;\n}\nassert(src.includes('result.quality=finalQuality'));n++;\nconsole.log('Final quality advisory regression:',n,'assertions passed (48 size/exposure scenarios)');\n"
+  }
+}

@@ -22,6 +22,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-133-jpeg-recovery-unsigned
+          run-id: 48838188673
+          github-token: ${{ github.token }}
+          path: /tmp/android-base
       - name: Apply exact patch to 1.0.33 source archive
         run: |
           set -euo pipefail
@@ -30,9 +36,10 @@ jobs:
           import hashlib,json,pathlib,zipfile
           root=pathlib.Path('patente-studio-android')
           spec=json.loads((root/'candidate-134.json').read_text())
-          base=root/'source-1.0.33.zip'
+          base=pathlib.Path('/tmp/android-base/source-1.0.33.zip')
           raw=base.read_bytes()
           blob=hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
+          print('Base size:',len(raw),'Git blob:',blob,'SHA256:',hashlib.sha256(raw).hexdigest())
           assert len(raw)==spec['base_size'] and blob==spec['base_blob']=='3ef145594fa10de1927ed89a8bfdd57d25db81ab'
           assert hashlib.sha256(raw).hexdigest()==spec['base_sha256']=='5eff604bc9773b9c24653c3ffb46f7d0054dc191fab6cedca6778ccccb6881'
           dest=pathlib.Path('/tmp/ps134')

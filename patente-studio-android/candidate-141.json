@@ -1,0 +1,57 @@
+{
+  "version": "1.0.41",
+  "base_size": 3429194,
+  "base_blob": "3714f257046d07885f6182339791fa6a85b9ccec",
+  "base_sha256": "377242361873d85117102e7dbd0404efc11f9516170ff82af77870997a0ab242",
+  "patches": {
+    "app/src/main/assets/photo-background.js": [
+      [
+        "function psInstallLiveGuide(){",
+        "// Passive preview guidance only. Never trigger a shutter from an anatomical estimate.\nfunction psGuideEyeStatus(q){return q?.status==='possible-closed'?'eyeclosed':q?.status==='open-estimate'?'eyeopen':'eyeunknown';}\nfunction psGuideEyeEligible(k,streak,now,last,busy){return k==='ready'&&streak>=2&&Number.isFinite(now)&&Number.isFinite(last)&&now-last>=4000&&!busy;}\nfunction psInstallLiveGuide(){"
+      ],
+      [
+        "ready:'Inquadratura corretta · puoi scattare'",
+        "ready:'Inquadratura corretta · controlla gli occhi',eyeclosed:'Possibile occhio chiuso · attendi e verifica',eyeopen:'Apertura occhi stimata · verifica prima dello scatto',eyeunknown:'Occhi non verificati · controlla visivamente'"
+      ],
+      [
+        "let timer=null,running=false,epoch=0,last='',streak=0,sample=null,ctx=null;",
+        "let timer=null,running=false,epoch=0,last='',streak=0,sample=null,ctx=null,lastEye=-4000;"
+      ],
+      [
+        "k==='ready'?'#166534'",
+        "k==='ready'||k==='eyeopen'?'#166534'"
+      ],
+      [
+        "last='';streak=0;label.textContent=original;",
+        "last='';streak=0;lastEye=-4000;label.textContent=original;"
+      ],
+      [
+        "   if(k!=='ready'||streak>=2)paint(k);else paint('waiting');",
+        "   if(k!=='ready'||streak>=2)paint(k);else paint('waiting');\n   if(f&&psGuideEyeEligible(k,streak,performance.now(),lastEye,psDenseBusy)){\n    lastEye=performance.now();\n    const current=()=>e===epoch&&active()&&video.srcObject===stream&&video.videoWidth===w0&&video.videoHeight===h0&&!inFlight;\n    const eyes=await psReadDenseEyes(frame,f,current);\n    if(current())paint(psGuideEyeStatus(eyes));\n   }"
+      ],
+      [
+        "async function psReadDenseEyes(c,face){\n if(psDenseBusy||Date.now()<psDenseRetryAfter||document.hidden)return null;",
+        "async function psReadDenseEyes(c,face,guard=()=>true){\n if(psDenseBusy||Date.now()<psDenseRetryAfter||document.hidden||!guard())return null;"
+      ],
+      [
+        "const active=()=>!expired&&!document.hidden&&epoch===psDensePool.epoch();",
+        "const active=()=>!expired&&!document.hidden&&epoch===psDensePool.epoch()&&guard();"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/TabletUpdates.java": [
+      [
+        "return \"1.0.40\";",
+        "return \"1.0.41\";"
+      ]
+    ],
+    "app/build.gradle": [
+      [
+        "versionCode 41; versionName '1.0.40'",
+        "versionCode 42; versionName '1.0.41'"
+      ]
+    ]
+  },
+  "files": {
+    "tests/live-eye-guide.test.cjs": "'use strict';\nconst fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');\nconst src=fs.readFileSync('app/src/main/assets/photo-background.js','utf8');\nconst ctx={};vm.createContext(ctx);\nvm.runInContext(src.slice(src.indexOf('function psGuideEyeStatus('),src.indexOf('function psInstallLiveGuide('))+';this.status=psGuideEyeStatus;this.eligible=psGuideEyeEligible;',ctx);\nlet n=0;function ck(v){assert(v);n++;}\nfor(let i=0;i<2000;i++){\n const now=i*10000+4000;\n ck(ctx.eligible('ready',2,now,now-4000,false));\n ck(!ctx.eligible('ready',1,now,now-4000,false));\n ck(!ctx.eligible('edge',4,now,now-4000,false));\n ck(!ctx.eligible('ready',4,now,now-3999,false));\n ck(!ctx.eligible('ready',4,now,now-4000,true));\n ck(ctx.status({status:'possible-closed'})==='eyeclosed');\n ck(ctx.status({status:'open-estimate'})==='eyeopen');\n ck(ctx.status({status:'uncertain'})==='eyeunknown');\n ck(ctx.status(null)==='eyeunknown');\n ck(ctx.status({status:'other'})==='eyeunknown');\n}\nconsole.log('Live eye advisory and cadence:',n,'assertions passed');\n"
+  }
+}

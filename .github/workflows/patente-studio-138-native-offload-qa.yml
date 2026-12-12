@@ -1,0 +1,74 @@
+name: Patente Studio 1.0.38 native PC offload development QA
+on:
+  push:
+    branches: [patente-tablet-138-native-offload-qa-20261212]
+    paths: ['patente-studio-android/candidate-138-native-offload-qa.json','.github/workflows/patente-studio-138-native-offload-qa.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Apply exact source patch
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,pathlib,zipfile
+          root=pathlib.Path('patente-studio-android')
+          spec=json.loads((root/'candidate-138-native-offload-qa.json').read_text())
+          base=root/'source-1.0.38.zip'
+          raw=base.read_bytes()
+          assert len(raw)==spec['base_size']==85986
+          blob=hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
+          assert blob==spec['base_blob']=='9c0787e6baa6784bb704de0281cd4ce6deacd377'
+          dest=pathlib.Path('/tmp/ps-native-offload').resolve()
+          dest.mkdir()
+          def safe(name):
+              p=(dest/name).resolve()
+              assert p.is_relative_to(dest)
+              return p
+          with zipfile.ZipFile(base) as z:
+              for n in z.namelist(): safe(n)
+              assert z.testzip() is None
+              z.extractall(dest)
+          for name, changes in spec['patches'].items():
+              f=safe(name); t=f.read_text(encoding='utf-8')
+              for old,new in changes:
+                  assert t.count(old)==1,(name,old[:80])
+                  t=t.replace(old,new,1)
+              f.write_text(t,encoding='utf-8')
+          for name,content in spec['files'].items():
+              f=safe(name); assert not f.exists()
+              f.parent.mkdir(parents=True,exist_ok=True)
+              f.write_text(content,encoding='utf-8')
+          print('PASS exact 1.0.38 source archive, CRC and unique patch anchors')
+          PY
+      - name: Native quality, receipt and recovery regression
+        run: |
+          set -euo pipefail
+          cd /tmp/ps-native-offload
+          for f in app/src/main/assets/*.js; do node --check "$f"; done
+          for f in tests/*.test.cjs; do node "$f"; done
+          mkdir -p /tmp/ps-native-tests
+          javac -d /tmp/ps-native-tests app/src/main/java/it/jorrob/patentetab/{DraftIoGate,ReconnectPolicy,GalleryCopy,LocalApkTransfer}.java tests/{RecoveryGateTest,GalleryCopyTest,LocalApkTransferTest}.java
+          for t in RecoveryGateTest GalleryCopyTest LocalApkTransferTest; do java -cp /tmp/ps-native-tests it.jorrob.patentetab.$t; done
+      - name: Build unsigned and lint; do not publish or sign
+        run: |
+          set -euo pipefail
+          cd /tmp/ps-native-offload
+          gradle :app:assembleRelease :app:lintRelease --no-daemon
+          test -s app/build/outputs/apk/release/app-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging app/build/outputs/apk/release/app-release-unsigned.apk | grep -F "package: name='it.jorrob.patentetab' versionCode='39' versionName='1.0.38'"
+          sha256sum app/build/outputs/apk/release/app-release-unsigned.apk
+          echo 'PASS candidate compiled and linted; no APK distribution or version increment'

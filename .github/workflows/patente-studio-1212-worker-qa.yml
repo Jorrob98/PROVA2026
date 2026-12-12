@@ -1,0 +1,25 @@
+name: Patente Studio December 12 worker diagnostics and exact rollback gate
+on:
+  push:
+    branches: [patente-pc-1212-worker-diagnostics-qa]
+    paths: ['.github/workflows/patente-studio-1212-worker-qa.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    if: github.repository == 'Jorrob98/PROVA2026' && github.ref == 'refs/heads/patente-pc-1212-worker-diagnostics-qa'
+    runs-on: windows-2022
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test-only dependencies
+        run: python -m pip install cryptography zstandard Pillow playwright
+      - name: Execute exact Windows AI diagnostic and signed update rollback gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python ci-roster-lab/transport-worker1212.py

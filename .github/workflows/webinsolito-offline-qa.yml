@@ -1,0 +1,24 @@
+name: WebInsolito offline browser QA
+on:
+  push:
+    branches:
+      - webinsolito-release-assets-20261212
+    paths:
+      - '.github/workflows/webinsolito-offline-qa.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'Jorrob98/PROVA2026' && github.ref == 'refs/heads/webinsolito-release-assets-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Rebuild verified archive and test locally in Chrome
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location 'https://raw.githubusercontent.com/Jorrob98/PROVA2026/7b8faeb8b38cc81fb40b3cb8a6701ad20a20647a/qa/webinsolito-candidate.json' -o candidate.json
+          curl --fail --silent --show-error --location 'https://raw.githubusercontent.com/Jorrob98/PROVA2026/5e0af92963e880429bf0451a602008bc0fb97523/qa/offline_browser.py' -o offline_browser.py
+          python3 -m venv .qa-venv
+          .qa-venv/bin/pip install --disable-pip-version-check --quiet playwright==1.51.0 pillow==11.3.0
+          .qa-venv/bin/python -u offline_browser.py

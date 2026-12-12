@@ -1,0 +1,60 @@
+{
+  "version": "1.0.45",
+  "base_size": 3439425,
+  "base_blob": "d471f05e0d29cbf4acf916efb67d143bf5f32171",
+  "base_sha256": "8990c91c7d66d46575fd9aedd50b4211bec572f8a0d2d352db16fec24e491a88",
+  "ranges": [
+    {
+      "file": "app/src/main/assets/photo-background.js",
+      "start": "async function psTryNativePC(",
+      "end": "const runAdvanced=async function",
+      "replacement": "// Pilot only: the PC and tablet must advertise the same conservative pixel core.\n// Compare at full resolution against the already computed local reference. No speed claim.\nconst psSharedRevision='ps-bg-144-full-v1';\nfunction psExactProposal(reference,remote){\n if(reference?.width!==780||reference?.height!==945||remote?.width!==780||remote?.height!==945||reference===remote)return false;\n const a=reference.getContext('2d'),b=remote.getContext('2d');if(!a||!b)return false;\n for(let y=0;y<945;y+=9){\n  const h=Math.min(9,945-y),p=a.getImageData(0,y,780,h).data,q=b.getImageData(0,y,780,h).data;\n  if(p.length!==780*h*4||q.length!==p.length)return false;\n  for(let i=0;i<p.length;i++)if(p[i]!==q[i]||(i%4===3&&p[i]!==255))return false;\n }\n return true;\n}\nasync function psTryNativePC(src,reference,profile,onStatus){\n if(!reference?.canvas||src.width!==780||src.height!==945||profile!=='standard'||location.protocol!=='https:'||!/PatenteStudioAndroid\\//.test(navigator.userAgent)||document.hidden||window.PSPhotoOffload?.coreRevision!==psSharedRevision||typeof window.PSPhotoOffload?.request!=='function')return null;\n let token,epoch;\n try{if(localStorage.getItem('ps-role')!=='capture')return null;token=localStorage.getItem('ps-device-token');epoch=window.psAcquisitionEpoch?.();}catch(_){return null;}\n const current=()=>{try{return !document.hidden&&window.psAcquisitionEpoch?.()===epoch&&localStorage.getItem('ps-role')==='capture'&&localStorage.getItem('ps-device-token')===token;}catch(_){return false;}};\n if(!token||typeof epoch!=='string'||!/^[a-f0-9]{32}$/.test(epoch)||!(await psPCWorkerReady(token))||!current())return null;\n let proposal;\n try{\n  onStatus('Collaudo motore condiviso PC: confronto con riferimento locale…');\n  proposal=await window.PSPhotoOffload.request(src,token,onStatus,psSharedRevision);\n  if(!current()||!proposal||proposal.coreRevision!==psSharedRevision||proposal.engine!=='ai'||!proposal.processedOnPC||proposal.review||!proposal.canvas||proposal.canvas===src||proposal.canvas===reference.canvas||!psExactProposal(reference.canvas,proposal.canvas))return null;\n  const accepted={...reference,canvas:proposal.canvas,processedOnPC:true};\n  reference.canvas.width=0;reference.canvas.height=0;proposal=null;return accepted;\n }catch(_){return null;}\n finally{if(proposal?.canvas&&proposal.canvas!==src&&proposal.canvas!==reference.canvas){proposal.canvas.width=0;proposal.canvas.height=0;}}\n}\n"
+    }
+  ],
+  "patches": {
+    "app/src/main/assets/photo-background.js": [
+      [
+        "if(r.ok&&(await r.json()).available===true)return true;",
+        "if(r.ok){const q=await r.json();if(q.available===true&&q.coreRevision===psSharedRevision)return true;}"
+      ],
+      [
+        " const proposed=allowPC?await psTryNativePC(src,face,profile,model,onStatus):null;\n if(proposed)return proposed;\n",
+        ""
+      ],
+      [
+        " if(initial.output)return auditRendered(initial.output,face,model,onStatus);",
+        " if(initial.output){const proposed=allowPC?await psTryNativePC(src,initial.output,profile,onStatus):null;return auditRendered(proposed||initial.output,face,model,onStatus);}"
+      ],
+      [
+        "Elaborazione PC · risultato verificato dal tablet",
+        "Motore condiviso PC · confronto integrale riuscito"
+      ]
+    ],
+    "tests/native-pc-offload.test.cjs": [
+      [
+        "assert(src.includes(\"output.quality?.warnings?.length||output.quality?.eyeStatus!=='open-estimate'\"));",
+        "assert(src.includes('!psExactProposal(reference.canvas,proposal.canvas)'));"
+      ],
+      [
+        "assert(src.includes('if(proposed)return proposed;'));",
+        "assert(src.includes('return auditRendered(proposed||initial.output,face,model,onStatus)'));"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/TabletUpdates.java": [
+      [
+        "return \"1.0.44\";",
+        "return \"1.0.45\";"
+      ]
+    ],
+    "app/build.gradle": [
+      [
+        "versionCode 45; versionName '1.0.44'",
+        "versionCode 46; versionName '1.0.45'"
+      ]
+    ]
+  },
+  "files": {},
+  "replace_files": {
+    "tests/native-pc-path.test.cjs": "'use strict';\nconst fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');\nconst src=fs.readFileSync('app/src/main/assets/photo-background.js','utf8');\nconst code=src.slice(src.indexOf('let psPCUnavailableUntil='),src.indexOf('const runAdvanced=async function'))+';this.tryPC=psTryNativePC;this.exact=psExactProposal;';\nconst rev='ps-bg-144-full-v1',w=780,h=945;\nasync function run(mode){\n let gets=0,calls=0,epoch='a'.repeat(32),maxRows=0;\n const bytes=new Uint8ClampedArray(w*h*4);for(let i=0;i<bytes.length;i+=4)bytes.set([100,110,120,255],i);\n function canvas(p){return {width:w,height:h,getContext(){return {getImageData(x,y,W,H){maxRows=Math.max(maxRows,H);return {data:p.subarray(y*w*4,(y+H)*w*4)};}}}}}\n const input=canvas(bytes),ref=canvas(bytes.slice()),risk=canvas(bytes.slice()),other=bytes.slice();if(mode==='unsafe')other[40001]+=1;\n const proposal=canvas(other),reference={canvas:ref,risk,ratio:.02,removed:.3,engine:'ai'};\n const ctx={window:{psAcquisitionEpoch:()=>epoch,PSPhotoOffload:{coreRevision:mode==='legacy'?'old':rev,request:async(c,token,status,core)=>{calls++;assert.equal(c,input);assert.equal(core,rev);if(mode==='offline')return null;if(mode==='stale')epoch='b'.repeat(32);return {coreRevision:mode==='wrongReply'?'old':rev,engine:'ai',processedOnPC:true,review:mode==='review',canvas:proposal};}}},location:{protocol:'https:'},navigator:{userAgent:'Test PatenteStudioAndroid/1.0.45'},document:{hidden:false},localStorage:{getItem:k=>k==='ps-role'?'capture':'synthetic-token'},Date,AbortController,setTimeout,clearTimeout,fetch:async()=>{gets++;return {ok:true,json:async()=>({available:mode!=='busy',coreRevision:mode==='wrongServer'?'old':rev})}}};\n vm.createContext(ctx);vm.runInContext(code,ctx);\n const result=await ctx.tryPC(input,reference,'standard',()=>{});\n assert.equal(input.width,w);assert.equal(risk.width,w);\n if(mode==='ok'){assert.equal(result.canvas,proposal);assert(result.processedOnPC);assert.equal(ref.width,0);assert.equal(maxRows,9);}\n else{assert.equal(result,null);assert.equal(ref.width,w);if(calls&&mode!=='offline')assert.equal(proposal.width,0);}\n if(mode==='legacy')assert.equal(gets,0);\n if(['legacy','busy','wrongServer'].includes(mode))assert.equal(calls,0);\n}\n(async()=>{for(const m of ['ok','legacy','busy','wrongServer','offline','unsafe','review','stale','wrongReply'])await run(m);console.log('PASS unified full-resolution protocol: nine scenarios; legacy no request, exact pixels only, fallback retained');})().catch(e=>{console.error(e);process.exitCode=1;});\n"
+  }
+}

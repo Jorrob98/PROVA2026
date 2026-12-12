@@ -1,0 +1,63 @@
+{
+  "version": "1.0.37",
+  "base_size": 82177,
+  "base_blob": "8f5138b433248823177ef2a9ae4a09715b2389ad",
+  "base_sha256": "cc5d52bb3b6a153dbdac59887bd7f35e63a21f911a04a3e4f631ec413e74436f",
+  "patches": {
+    "app/src/main/assets/photo-background.js": [
+      [
+        "  result.quality=finalQuality;",
+        "  finalQuality.jpeg=await psAuditJpeg(c,f,finalQuality.detail);\n  if(finalQuality.jpeg.loss)finalQuality.warnings.push('Nitidezza ridotta dopo compressione JPEG: verifica la foto');\n  if(finalQuality.jpeg.status==='invalid-dimensions')throw Error('JPEG finale non valido: conserva l’originale.');\n  result.quality=finalQuality;"
+      ],
+      [
+        "// BlazeFace's six coarse points are not eyelid landmarks. Do not infer eye closure.",
+        "// Advisory only: never invent facial details or claim ICAO certification.\nfunction psJpegDetailLoss(before,after){\n return Number.isFinite(before)&&Number.isFinite(after)&&before>=18&&after<before*.65&&after<18;\n}\nasync function psAuditJpeg(c,face,before){\n if(typeof window.psFitPhotoJpeg!=='function'||typeof Image!=='function')return {status:'unavailable'};\n const trial=window.psFitPhotoJpeg(c.toDataURL.bind(c),.90);\n if(!trial||!trial.within||!Number.isInteger(trial.bytes)||trial.bytes>35000)return {status:'budget-unconfirmed'};\n const img=new Image(),decoded=document.createElement('canvas');\n let timer;\n try{\n  await new Promise((resolve,reject)=>{\n   timer=setTimeout(()=>reject(Error('JPEG timeout')),1500);\n   img.onload=resolve;img.onerror=reject;img.src=trial.data;\n  });\n  if(img.naturalWidth!==260||img.naturalHeight!==315)return {status:'invalid-dimensions'};\n  decoded.width=260;decoded.height=315;\n  const g=decoded.getContext('2d',{alpha:false,willReadFrequently:true});g.drawImage(img,0,0);\n  const detail=psGuideDetail(g.getImageData(0,0,260,315),260,315,face);\n  return {status:Number.isFinite(detail)?'measured':'unavailable',bytes:trial.bytes,detail:Number.isFinite(detail)?detail:null,loss:psJpegDetailLoss(before,detail)};\n }catch(_){return {status:'unavailable'};}\n finally{clearTimeout(timer);img.onload=null;img.onerror=null;img.removeAttribute('src');decoded.width=0;decoded.height=0;}\n}\n\n// BlazeFace's six coarse points are not eyelid landmarks. Do not infer eye closure."
+      ],
+      [
+        "let psLandmarkPending=false,psLandmarkRetryAfter=0;",
+        "let psLandmarkModel=null,psLandmarkIdle=null,psLandmarkLifecycle=false;\nfunction psDropLandmarkModel(){\n clearTimeout(psLandmarkIdle);psLandmarkIdle=null;\n const m=psLandmarkModel;psLandmarkModel=null;\n try{m?.close();}catch(_){}\n}\nfunction psKeepLandmarkModel(m){\n if(!m)return;\n if(document.hidden){try{m.close();}catch(_){}return;}\n psLandmarkModel=m;clearTimeout(psLandmarkIdle);\n psLandmarkIdle=setTimeout(psDropLandmarkModel,30000);\n}\nlet psLandmarkPending=false,psLandmarkRetryAfter=0;"
+      ],
+      [
+        " psLandmarkPending=true;let expired=false,timer,model;",
+        " if(!psLandmarkLifecycle){psLandmarkLifecycle=true;document.addEventListener('visibilitychange',()=>{if(document.hidden)psDropLandmarkModel();});window.addEventListener('pagehide',psDropLandmarkModel);}\n psLandmarkPending=true;let expired=false,timer,model=psLandmarkModel,usable=false;\n psLandmarkModel=null;clearTimeout(psLandmarkIdle);psLandmarkIdle=null;"
+      ],
+      [
+        "   const lib=await import('/ai/vision_bundle.mjs');\n   if(expired)return null;\n   const files=await lib.FilesetResolver.forVisionTasks('/ai/wasm');\n   if(expired)return null;\n   model=await lib.FaceDetector.createFromOptions(files,{baseOptions:{modelAssetPath:'/ai/blaze_face_short_range.tflite',delegate:'CPU'},runningMode:'IMAGE',minDetectionConfidence:.65});\n   if(expired)return null;",
+        "   if(!model){const lib=await import('/ai/vision_bundle.mjs');\n    if(expired||document.hidden)return null;\n    const files=await lib.FilesetResolver.forVisionTasks('/ai/wasm');\n    if(expired||document.hidden)return null;\n    model=await lib.FaceDetector.createFromOptions(files,{baseOptions:{modelAssetPath:'/ai/blaze_face_short_range.tflite',delegate:'CPU'},runningMode:'IMAGE',minDetectionConfidence:.65});}\n   if(expired||document.hidden)return null;"
+      ],
+      [
+        "   const detections=model.detect(c)?.detections;",
+        "   const detections=model.detect(c)?.detections;usable=true;"
+      ],
+      [
+        "  finally{try{model?.close();}catch(_){}psLandmarkPending=false;}",
+        "  finally{if(usable&&!expired&&!document.hidden)psKeepLandmarkModel(model);else{try{model?.close();}catch(_){}}psLandmarkPending=false;}"
+      ],
+      [
+        "sample=null;ctx=null;}",
+        "if(sample){sample.width=0;sample.height=0;}sample=null;ctx=null;}"
+      ]
+    ],
+    "app/src/main/assets/receipt-guard.js": [
+      [
+        " window.psReceiptGuard=true;",
+        " window.psReceiptGuard=true;\n window.psFitPhotoJpeg=fitJpeg;"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/TabletUpdates.java": [
+      [
+        "return \"1.0.36\";",
+        "return \"1.0.37\";"
+      ]
+    ],
+    "app/build.gradle": [
+      [
+        "versionCode 37; versionName '1.0.36'",
+        "versionCode 38; versionName '1.0.37'"
+      ]
+    ]
+  },
+  "files": {
+    "tests/jpeg-audit.test.cjs": "'use strict';\nconst fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');\nconst src=fs.readFileSync('app/src/main/assets/photo-background.js','utf8');\nlet timers=new Map(),seq=0,closed=0;\nconst ctx={document:{hidden:false},setTimeout(fn,ms){timers.set(++seq,{fn,ms});return seq;},clearTimeout(i){timers.delete(i);}};\nvm.createContext(ctx);\nvm.runInContext(src.slice(src.indexOf('function psJpegDetailLoss('),src.indexOf('// BlazeFace'))+src.slice(src.indexOf('let psLandmarkModel='),src.indexOf('let psLandmarkPending='))+';this.loss=psJpegDetailLoss;this.keep=psKeepLandmarkModel;this.drop=psDropLandmarkModel;',ctx);\nlet n=0;function check(x){assert(x);n++;}\nfor(let i=0;i<1000;i++){\n check(ctx.loss(25,10));check(!ctx.loss(25,20));check(!ctx.loss(10,4));check(!ctx.loss(NaN,4));check(!ctx.loss(25,null));\n ctx.keep({close(){closed++;}});check(timers.size===1);\n const timer=[...timers.values()][0];check(timer.ms===30000);timer.fn();check(timers.size===0&&closed===i+1);\n}\nctx.document.hidden=true;ctx.keep({close(){closed++;}});check(closed===1001&&timers.size===0);\nconsole.log('JPEG detail and bounded detector lifecycle:',n,'assertions passed');\n"
+  }
+}

@@ -1,0 +1,3 @@
+# Patente Studio Tablet 1.0.38 — agency pilot
+
+Bounded automatic leveling using validated coarse landmarks, original hair-mask margins and independent final face/JPEG quality checks, preserving prior image if candidate fails. Synthetic checks only for new leveling geometry; model download for eyelids blocked. Android physical and PC LAN remain untested. Synthetic regression and original Android signature verified. Local portrait comparison used an alternate runtime; Android WebView and physical devices still require validation. No client images included. No PC or website release changes. Prior packages retained.

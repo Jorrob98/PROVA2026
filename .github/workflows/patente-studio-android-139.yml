@@ -1,0 +1,131 @@
+name: Build Patente Studio Tablet 1.0.39 dense eyelid candidate
+on:
+  push:
+    branches: [patente-tablet-1.0.39-eyelids]
+    paths:
+      - 'patente-studio-android/candidate-139.json'
+      - '.github/workflows/patente-studio-android-139.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-138-safe-level-unsigned
+          run-id: 48956069341
+          github-token: ${{ github.token }}
+          path: /tmp/android-base
+      - name: Apply exact patch to 1.0.38 source archive
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ps139 /tmp/android-out
+          python3 - <<'PY'
+          import hashlib,json,pathlib,zipfile
+          root=pathlib.Path('patente-studio-android')
+          spec=json.loads((root/'candidate-139.json').read_text())
+          base=pathlib.Path('/tmp/android-base/source-1.0.38.zip')
+          raw=base.read_bytes()
+          blob=hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
+          print('Base size:',len(raw),'Git blob:',blob,'SHA256:',hashlib.sha256(raw).hexdigest())
+          assert len(raw)==spec['base_size']==85986, ('length mismatch',len(raw),spec['base_size'])
+          assert blob==spec['base_blob']=='9c0787e6baa6784bb704de0281cd4ce6deacd377', ('blob mismatch',blob,repr(spec['base_blob']))
+          assert hashlib.sha256(raw).hexdigest()==spec['base_sha256']=="37ff28ade297d4d27d211516917ae76491a1cefff97770085a1b678fd4c64a60", 'source SHA256 mismatch'
+          dest=pathlib.Path('/tmp/ps139')
+          def safe(name):
+              p=(dest/name).resolve()
+              assert p.is_relative_to(dest)
+              return p
+          with zipfile.ZipFile(base) as z:
+              for name in z.namelist(): safe(name)
+              assert z.testzip() is None
+              z.extractall(dest)
+          count=0
+          for name, changes in spec['patches'].items():
+              f=safe(name)
+              t=f.read_text(encoding='utf-8')
+              for old,new in changes:
+                  assert t.count(old)==1, (name,old[:80])
+                  t=t.replace(old,new,1)
+                  count+=1
+              f.write_text(t,encoding='utf-8')
+          for name,content in spec['files'].items():
+              f=safe(name)
+              assert not f.exists()
+              f.parent.mkdir(parents=True,exist_ok=True)
+              f.write_text(content,encoding='utf-8')
+          for name,content in spec.get('replace_files',{}).items():
+              f=safe(name)
+              assert f.is_file()
+              f.write_text(content,encoding='utf-8')
+          print('Verified patch anchors:',count)
+          PY
+      - name: Run transfer regression and JavaScript syntax checks
+        run: |
+          set -euo pipefail
+          cd /tmp/ps139
+          mkdir -p /tmp/ps139-test
+          javac -d /tmp/ps139-test app/src/main/java/it/jorrob/patentetab/LocalApkTransfer.java tests/LocalApkTransferTest.java
+          java -cp /tmp/ps139-test it.jorrob.patentetab.LocalApkTransferTest | tee /tmp/android-out/local-transfer-tests.txt
+          for f in app/src/main/assets/*.js; do node --check "$f"; done
+          node tests/photo-guide.test.cjs | tee /tmp/android-out/photo-guide-tests.txt
+          node tests/receipt-guard.test.cjs | tee /tmp/android-out/receipt-tests.txt
+          javac -d /tmp/ps139-test app/src/main/java/it/jorrob/patentetab/{DraftIoGate,ReconnectPolicy}.java tests/RecoveryGateTest.java
+          java -cp /tmp/ps139-test it.jorrob.patentetab.RecoveryGateTest | tee /tmp/android-out/recovery-gate-tests.txt
+          node tests/background-halo.test.cjs | tee /tmp/android-out/background-halo-tests.txt
+          node tests/fringe.test.cjs | tee /tmp/android-out/fringe-tests.txt
+          node tests/lighting.test.cjs | tee /tmp/android-out/lighting-tests.txt
+          node tests/final-quality.test.cjs | tee /tmp/android-out/final-quality-tests.txt
+          node tests/jpeg-fit.test.cjs | tee /tmp/android-out/jpeg-fit-tests.txt
+          node tests/supervisor.test.cjs | tee /tmp/android-out/supervisor-tests.txt
+          node tests/exact-shutter.test.cjs | tee /tmp/android-out/exact-shutter-tests.txt
+          node tests/archive-ack.test.cjs | tee /tmp/android-out/archive-ack-tests.txt
+          node tests/jpeg-audit.test.cjs | tee /tmp/android-out/jpeg-audit-tests.txt
+          node tests/safe-level.test.cjs | tee /tmp/android-out/safe-level-tests.txt
+          node tests/dense-eyes.test.cjs | tee /tmp/android-out/dense-eyes-tests.txt
+          node tests/million-receipts.test.cjs | tee /tmp/android-out/million-receipts-tests.txt
+          javac -d /tmp/ps139-test app/src/main/java/it/jorrob/patentetab/GalleryCopy.java tests/GalleryCopyTest.java
+          java -cp /tmp/ps139-test it.jorrob.patentetab.GalleryCopyTest | tee /tmp/android-out/gallery-copy-tests.txt
+      - name: Retrieve and verify immutable official model
+        run: |
+          set -euo pipefail
+          cd /tmp/ps139/app/src/main/assets
+          hash=64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff
+          for url in 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task' 'https://huggingface.co/ipsilondev/mediapipe-face-landmarker/resolve/main/face_landmarker.task' 'https://github.com/sanderdesnaijer/mediapipe-model-mirrors/releases/download/v1/face_landmarker.task'; do
+            if curl -fLsS --connect-timeout 8 --max-time 60 --max-filesize 4000000 "$url" -o /tmp/model.task && echo "$hash  /tmp/model.task" | sha256sum -c - && test "$(stat -c%s /tmp/model.task)" = 3758596; then
+              cp /tmp/model.task face_landmarker.task
+              printf '%s\n' "$url" > /tmp/android-out/model-source.txt
+              break
+            fi
+          done
+          echo "$hash  face_landmarker.task" | sha256sum -c - | tee /tmp/android-out/model-integrity.txt
+          cp /usr/share/common-licenses/Apache-2.0 face-landmarker-LICENSE.txt
+          unzip -t face_landmarker.task | tee /tmp/android-out/model-archive-test.txt
+      - name: Compile lint and archive unsigned candidate
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          cd /tmp/ps139
+          gradle :app:assembleRelease :app:lintRelease --no-daemon || { cat app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt app/build/reports/lint-results-release.txt 2>/dev/null || true; exit 1; }
+          cp app/build/outputs/apk/release/app-release-unsigned.apk /tmp/android-out/
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging /tmp/android-out/app-release-unsigned.apk | grep -F "package: name='it.jorrob.patentetab' versionCode='40' versionName='1.0.39'"
+          zip -qr /tmp/android-out/source-1.0.39.zip app/src app/build.gradle build.gradle settings.gradle gradle.properties tests
+          sha256sum /tmp/android-out/app-release-unsigned.apk > /tmp/android-out/unsigned.sha256
+          cp app/build/reports/lint-results-release.html /tmp/android-out/ || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-139-eyelids-unsigned
+          path: /tmp/android-out/
+          retention-days: 7

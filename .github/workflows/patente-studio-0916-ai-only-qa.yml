@@ -1,0 +1,25 @@
+name: Patente Studio 0.9.16 exact application AI contention gate
+on:
+  push:
+    branches: [patente-pc-0916-multitablet-qa-20261212]
+    paths: ['.github/workflows/patente-studio-0916-ai-only-qa.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    if: github.repository == 'Jorrob98/PROVA2026' && github.ref == 'refs/heads/patente-pc-0916-multitablet-qa-20261212'
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test-only dependencies
+        run: python -m pip install cryptography zstandard Pillow playwright
+      - name: Execute isolated AI contention diagnostic
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python ci-roster-lab/transport0916ai.py

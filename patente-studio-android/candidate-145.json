@@ -51,6 +51,24 @@
         "versionCode 45; versionName '1.0.44'",
         "versionCode 46; versionName '1.0.45'"
       ]
+    ],
+    "tests/native-pc-availability.test.cjs": [
+      [
+        "json:async()=>({available:mode==='ready'})",
+        "json:async()=>({available:mode==='ready'||mode==='incompatible',coreRevision:mode==='ready'?'ps-bg-144-full-v1':'legacy'})"
+      ],
+      [
+        "clock+=15001;mode='ready';assert.equal(await ctx.ready('token'),true);",
+        "clock+=15001;mode='incompatible';assert.equal(await ctx.ready('token'),false);\n clock+=15001;mode='ready';assert.equal(await ctx.ready('token'),true);"
+      ],
+      [
+        "assert.equal(calls.length,4);",
+        "assert.equal(calls.length,5);"
+      ],
+      [
+        "assert(src.indexOf('!(await psPCWorkerReady(token))')<src.indexOf('small=psReduced(src)'),'preflight must precede extra image processing');",
+        "assert(src.indexOf('!(await psPCWorkerReady(token))')<src.indexOf('proposal=await window.PSPhotoOffload.request'),'preflight must precede photo transmission');"
+      ]
     ]
   },
   "files": {},

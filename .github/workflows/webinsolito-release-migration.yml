@@ -1,0 +1,53 @@
+name: WebInsolito verified release migration
+on:
+  push:
+    branches:
+      - webinsolito-release-assets-20261212
+    paths:
+      - '.github/workflows/webinsolito-release-migration.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: webinsolito-patente-studio-migration-20261212
+  cancel-in-progress: false
+jobs:
+  migrate:
+    if: github.repository == 'Jorrob98/PROVA2026' && github.ref == 'refs/heads/webinsolito-release-assets-20261212'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Jorrob98/PROVA2026
+      TAG: webinsolito-patente-studio-0913-1020
+    steps:
+      - name: Fetch and verify the already published installers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir originals verified
+          pc=PatenteStudio-Originale-LAN-0.9.13-Windows.exe
+          tablet=PatenteStudio-Tablet-1.0.20.apk
+          curl --fail --silent --show-error --location --retry 2 --max-time 120 'https://raw.githubusercontent.com/Jorrob98/PROVA2026/ca49f02e6b23eebbbff970bf081854beec2f2c83/patente-studio-maintenance-0913-ci/verified/PatenteStudio-Originale-LAN-0.9.13-Windows.exe' -o "originals/$pc"
+          curl --fail --silent --show-error --location --retry 2 --max-time 120 'https://raw.githubusercontent.com/Jorrob98/PROVA2026/c17a5bf8364b64b6a48fe1876ffc2ee03a68aeb8/patente-studio-android/PatenteStudio-Tablet-1.0.20.apk' -o "originals/$tablet"
+          test "$(stat -c %s "originals/$pc")" = 43848704
+          test "$(stat -c %s "originals/$tablet")" = 1883350
+          printf '%s  %s\n' 75fdf94f5f7047bb2d5794b1a1bf77069f5a3a39b7a0fcca6a80ccb3693b98a1 "$pc" b60682b8eaec8f332d9a0460fcc6f4b967ae9df69c47735f45eb85985beea736 "$tablet" > checksums.txt
+          (cd originals && sha256sum -c ../checksums.txt)
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release already exists; no asset replaced." >&2
+            exit 1
+          fi
+          # Never replace an existing tag. Any unexpected API failure aborts.
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --header "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GH_REPO/git/ref/tags/$TAG")
+          test "$status" = 404
+          gh release create "$TAG" --repo "$GH_REPO" --draft --target c17a5bf8364b64b6a48fe1876ffc2ee03a68aeb8 --title "Patente Studio — WebInsolito" --notes "Redistribuzione degli stessi pacchetti già pubblicati: Windows 0.9.13 e Android 1.0.20. Nessun aggiornamento applicativo. EXE Windows privo di firma digitale; mantenere attive le protezioni di sistema. I collaudi fisici Android restano da completare. SHA-256 identici ai riferimenti del centro download WebInsolito." --latest=false
+          gh release upload "$TAG" "originals/$pc" "originals/$tablet" --repo "$GH_REPO"
+          gh release download "$TAG" --repo "$GH_REPO" --pattern "$pc" --pattern "$tablet" --dir verified
+          (cd verified && sha256sum -c ../checksums.txt)
+          test "$(stat -c %s "verified/$pc")" = 43848704
+          test "$(stat -c %s "verified/$tablet")" = 1883350
+          cmp "originals/$pc" "verified/$pc"
+          cmp "originals/$tablet" "verified/$tablet"
+          gh release edit "$TAG" --repo "$GH_REPO" --draft=false --latest=false
+          gh release view "$TAG" --repo "$GH_REPO" --json url,isDraft,tagName,assets

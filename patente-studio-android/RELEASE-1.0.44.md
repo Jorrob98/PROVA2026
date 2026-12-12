@@ -1,0 +1,3 @@
+# Patente Studio Tablet 1.0.44 — agency pilot
+
+Full-resolution proposal detail guard with bounded nine-row readback; processing path and elapsed time displayed, stale acquisition result rejected. 30/30 synthetic subpixel edits previously accepted by reduced guard rejected; seven local portrait reference proposals pass new full guard but none pass existing reduced guard. Actual Go HTTP broker four-client lab and six-instance shared filesystem receipt tests pass on separate recovered PC cumulative source, with synthetic worker output. No actual PC AI proposal acceptance, physical SMB, Android WebView or Windows deployment verified. Original signature verified. No client images included. No PC or website release changes. Prior packages retained.

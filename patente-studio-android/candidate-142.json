@@ -1,0 +1,53 @@
+{
+  "version": "1.0.42",
+  "base_size": 3430153,
+  "base_blob": "a9f04e006c014b00c64b2c80180a6d3b6c75f40c",
+  "base_sha256": "35655acb3f8f3c7a4861737023b88b663e9b228cb385067afe71bb049d2f10a7",
+  "patches": {
+    "app/src/main/assets/photo-background.js": [
+      [
+        "const denseEyes=await psReadDenseEyes(c,f);",
+        "const denseEyes=await psReadDenseEyes(c,f,()=>inFlight,true);"
+      ],
+      [
+        "let psDenseBusy=false,psDenseRetryAfter=0;",
+        "// Final photo checks may wait briefly for a canceled preview load to release its model.\nasync function psWaitDenseTurn(done,guard,limit=3000){\n if(!done||!guard())return false;\n let timer;\n try{return (await Promise.race([done.then(()=>true,()=>false),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),limit);})]))&&guard();}\n finally{clearTimeout(timer);}\n}\nlet psDenseBusy=false,psDenseRetryAfter=0,psDenseDone=null;"
+      ],
+      [
+        "async function psReadDenseEyes(c,face,guard=()=>true){\n if(psDenseBusy||Date.now()<psDenseRetryAfter||document.hidden||!guard())return null;",
+        "async function psReadDenseEyes(c,face,guard=()=>true,priority=false){\n if(document.hidden||!guard())return null;\n if(psDenseBusy&&(!priority||!await psWaitDenseTurn(psDenseDone,()=>!document.hidden&&guard())))return null;\n if(psDenseBusy||Date.now()<psDenseRetryAfter||document.hidden||!guard())return null;"
+      ],
+      [
+        "psDenseBusy=true;let expired=false,timer,entry=psDensePool.take(),usable=false;const epoch=psDensePool.epoch();",
+        "psDenseBusy=true;let release;psDenseDone=new Promise(resolve=>{release=resolve;});\n let expired=false,timer,entry=psDensePool.take(),healthy=true;const epoch=psDensePool.epoch();"
+      ],
+      [
+        "const result=entry.model.detect(c);entry.uses++;usable=true;",
+        "const result=entry.model.detect(c);entry.uses++;"
+      ],
+      [
+        "}catch(_){psDenseRetryAfter=Date.now()+60000;return null;}\n  finally{if(entry){if(usable&&active())psDensePool.put(entry,epoch);else psDensePool.close(entry.model);}psDenseBusy=false;}",
+        "}catch(_){healthy=false;if(active())psDenseRetryAfter=Date.now()+60000;return null;}\n  finally{\n   if(entry){if(healthy&&!expired&&!document.hidden&&epoch===psDensePool.epoch())psDensePool.put(entry,epoch);else psDensePool.close(entry.model);}\n   psDenseBusy=false;psDenseDone=null;release();\n  }"
+      ],
+      [
+        "timer=setTimeout(()=>{expired=true;psDenseRetryAfter=Date.now()+60000;resolve(null);},4500);",
+        "timer=setTimeout(()=>{if(active())psDenseRetryAfter=Date.now()+60000;expired=true;resolve(null);},4500);"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/TabletUpdates.java": [
+      [
+        "return \"1.0.41\";",
+        "return \"1.0.42\";"
+      ]
+    ],
+    "app/build.gradle": [
+      [
+        "versionCode 42; versionName '1.0.41'",
+        "versionCode 43; versionName '1.0.42'"
+      ]
+    ]
+  },
+  "files": {
+    "tests/final-eye-priority.test.cjs": "'use strict';\nconst fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');\nconst src=fs.readFileSync('app/src/main/assets/photo-background.js','utf8');\nconst ctx={setTimeout,clearTimeout};vm.createContext(ctx);\nvm.runInContext(src.slice(src.indexOf('async function psWaitDenseTurn('),src.indexOf('let psDenseBusy='))+';this.wait=psWaitDenseTurn;',ctx);\n(async()=>{let n=0;function ck(x){assert(x);n++;}\nfor(let i=0;i<2000;i++){\n let release,valid=true;const p=new Promise(r=>release=r);\n let result=ctx.wait(p,()=>valid);release();ck(await result);\n result=ctx.wait(Promise.resolve(),()=>valid);valid=false;ck(!await result);\n ck(!await ctx.wait(null,()=>true));ck(!await ctx.wait(Promise.resolve(),()=>false));\n ck(!await ctx.wait(Promise.reject(new Error('failed')),()=>true));\n}\nck(!await ctx.wait(new Promise(()=>{}),()=>true,10));\nconsole.log('Final eye priority wait and cancellation:',n,'assertions passed');\n})().catch(e=>{console.error(e);process.exitCode=1;});\n// Exercise the actual orchestration, not just the wait helper, with a delayed loader.\n(async()=>{\n let loadRelease,loads=0,detects=0,closes=0,preview=true;\n const loading=new Promise(r=>loadRelease=r);\n const context={setTimeout,clearTimeout,document:{hidden:false,addEventListener(){}},window:{addEventListener(){}},psDenseEyeAssessment:r=>r,load:async()=>{\n  loads++;await loading;return {FilesetResolver:{forVisionTasks:async()=>({})},FaceLandmarker:{createFromOptions:async()=>({detect:c=>{detects++;return c.id;},close(){closes++;}})}};\n }};\n vm.createContext(context);\n vm.runInContext(src.slice(src.indexOf('function psDenseCache('),src.indexOf('function psEyeGlare(')).replace(\"import('/ai/vision_bundle.mjs')\",'load()')+';this.read=psReadDenseEyes;this.pool=psDensePool;',context);\n const first=context.read({id:'preview'},null,()=>preview);preview=false;\n const second=context.read({id:'final'},null,()=>true,true);\n assert.equal(await context.read({id:'another preview'},null,()=>true),null);\n loadRelease();assert.equal(await first,null);assert.equal(await second,'final');\n assert.equal(detects,1);assert.equal(loads,2);context.pool.invalidate();assert.equal(closes,1);\n console.log('Final eye priority integration: 6 assertions passed');\n})().catch(e=>{console.error(e);process.exitCode=1;});\n"
+  }
+}

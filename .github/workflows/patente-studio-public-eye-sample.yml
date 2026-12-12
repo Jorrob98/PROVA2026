@@ -1,0 +1,23 @@
+name: Retrieve public eyelid validation sample
+on:
+  push:
+    branches: [patente-tablet-1.0.41-live-eye-guide]
+    paths: ['.github/workflows/patente-studio-public-eye-sample.yml']
+permissions:
+  contents: read
+jobs:
+  public-sample:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch licensed validation image
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/eye-test
+          curl -fLsS --connect-timeout 8 --max-time 25 --max-filesize 1000000 -A 'PatenteStudio-Laboratory/1.0 (public licensed test)' 'https://upload.wikimedia.org/wikipedia/commons/f/ff/Self_Portrait_-_Eyes_Shut_%285329756763%29.jpg' -o /tmp/eye-test/closed.jpg
+          echo '3fad8357b6ba9eeff100ee3f2c362c3c51c8e5bc  /tmp/eye-test/closed.jpg' | sha1sum -c
+          printf '%s\n' 'Self Portrait - Eyes Shut, Jen B, CC BY 2.0; original, no modifications.' 'https://commons.wikimedia.org/wiki/File:Self_Portrait_-_Eyes_Shut_(5329756763).jpg' 'https://creativecommons.org/licenses/by/2.0/' > /tmp/eye-test/attribution.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-eye-sample
+          path: /tmp/eye-test
+          retention-days: 1

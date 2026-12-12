@@ -1,0 +1,100 @@
+name: Publish signed Patente Studio Tablet 1.0.43 agency pilot
+on:
+  push:
+    branches: [patente-tablet-1.0.43-pc-guard]
+    paths: ['patente-studio-android/publish-1.0.43.json']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-143-pc-guard-unsigned
+          run-id: 48966105170
+          github-token: ${{ github.token }}
+          path: /tmp/android-kit
+      - name: Reconstruct and verify signed APK
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git show origin/main:patente-studio-android/PatenteStudio-Tablet-1.0.42.apk >/tmp/android-kit/old.apk
+          git show origin/main:patente-studio-android/android-update.json >/tmp/android-kit/old.json
+          python3 - <<'PY'
+          import hashlib,json,pathlib,base64,zlib,struct,zipfile
+          p=pathlib.Path('/tmp/android-kit')
+          m=json.loads(pathlib.Path('patente-studio-android/publish-1.0.43.json').read_text())
+          assert (m['version'],m['versionCode'],m['buildRun'])==('1.0.43',44,48966105170)
+          old=json.loads((p/'old.json').read_text())
+          assert (old['version'],old['versionCode'])==('1.0.42',43)
+          assert hashlib.sha256((p/'old.apk').read_bytes()).hexdigest()==old['sha256']=='3583cea937f1d2a9aefbe44f9814d228861208df4280db115ad1c77d99574a5b'
+          b=(p/'app-release-unsigned.apk').read_bytes()
+          assert hashlib.sha256(b).hexdigest()==m['unsignedSha256']
+          d=base64.b64decode(m['delta'],validate=True)
+          assert hashlib.sha256(d).hexdigest()==m['deltaSha256']
+          d=zlib.decompress(d)
+          out=bytearray(); i=0
+          while i<len(d):
+              tag=d[i]; i+=1
+              if tag==0:
+                  n=struct.unpack_from('<I',d,i)[0]; i+=4
+                  assert i+n<=len(d)
+                  out+=d[i:i+n]; i+=n
+              elif tag in (1,2):
+                  off,n=struct.unpack_from('<II',d,i); i+=8
+                  source=b if tag==1 else (p/'old.apk').read_bytes()
+                  assert off+n<=len(source)
+                  out+=source[off:off+n]
+              else:
+                  raise ValueError('bad delta tag')
+              assert len(out)<=m['size']
+          assert len(out)==m['size'] and hashlib.sha256(out).hexdigest()==m['sha256']
+          f=p/'PatenteStudio-Tablet-1.0.43.apk'; f.write_bytes(out)
+          with zipfile.ZipFile(f) as z,zipfile.ZipFile(p/'app-release-unsigned.apk') as u:
+              assert z.testzip() is None and set(z.namelist())==set(u.namelist())
+              assert all(z.read(n)==u.read(n) for n in z.namelist())
+              assert hashlib.sha256(z.read('assets/face_landmarker.task')).hexdigest()=='64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff'
+              assert b'psTryNativePC(src,face,profile,model,onStatus)' in z.read('assets/photo-background.js')
+          with zipfile.ZipFile(p/'source-1.0.43.zip') as z: assert z.testzip() is None
+          PY
+          for apk in old.apk PatenteStudio-Tablet-1.0.43.apk; do
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs /tmp/android-kit/$apk > /tmp/$apk.cert
+            grep -Fx 'Signer #1 certificate SHA-256 digest: 3f31e96ace4144ce33391c06444ecbb93c36084dcd0e1fd4c0ce7f2f223ad54b' /tmp/$apk.cert
+            grep -Fx 'Verified using v2 scheme (APK Signature Scheme v2): true' /tmp/$apk.cert
+          done
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging /tmp/android-kit/PatenteStudio-Tablet-1.0.43.apk | grep -F "package: name='it.jorrob.patentetab' versionCode='44' versionName='1.0.43'"
+      - name: Activate existing update channel for agency pilot
+        run: |
+          set -euo pipefail
+          cp patente-studio-android/publish-1.0.43.json /tmp/verified-release.json
+          git fetch origin main
+          git worktree add --detach /tmp/release-main origin/main
+          p=/tmp/release-main/patente-studio-android
+          cp /tmp/android-kit/PatenteStudio-Tablet-1.0.43.apk "$p/"
+          cp /tmp/android-kit/source-1.0.43.zip "$p/"
+          cd /tmp/release-main
+          python3 - <<'PY'
+          import hashlib,json,pathlib
+          p=pathlib.Path('patente-studio-android')
+          old=json.loads((p/'android-update.json').read_text())
+          assert (old['version'],old['versionCode'])==('1.0.42',43)
+          assert hashlib.sha256((p/'PatenteStudio-Tablet-1.0.42.apk').read_bytes()).hexdigest()==old['sha256']=='3583cea937f1d2a9aefbe44f9814d228861208df4280db115ad1c77d99574a5b'
+          m=json.loads(pathlib.Path('/tmp/verified-release.json').read_text())
+          f=p/'PatenteStudio-Tablet-1.0.43.apk'; b=f.read_bytes()
+          assert hashlib.sha256(b).hexdigest()==m['sha256'] and len(b)==m['size']
+          (p/'android-update.json').write_text(json.dumps(dict(version='1.0.43',versionCode=44,file=f.name,sha256=m['sha256'],size=len(b)),indent=2)+'\n')
+          (p/'RELEASE-1.0.43.md').write_text('# Patente Studio Tablet 1.0.43 — agency pilot\n\nOptional same-origin PC worker proposal integrated into native supervisor, acquisition epoch and token guarded before and after transfer, final eye/JPEG quality checks, automatic local fallback. Ten mocked canvas/HTTP orchestration scenarios and 15 synthetic pixel assertions passed. Local real-model segmentation on nine photos with artificial background: seven detectable faces, all seven identical reference proposals accepted and mutated unchanged pixels rejected; two face detections unavailable. No claim of live Android/PC offload acceptance, speed or multi-device performance. PC release and hash protocol unchanged. Original signature verified. No client images included. No PC or website release changes. Prior packages retained.\n')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add patente-studio-android/PatenteStudio-Tablet-1.0.43.apk patente-studio-android/android-update.json patente-studio-android/source-1.0.43.zip patente-studio-android/RELEASE-1.0.43.md
+          git commit -m "Enable signed tablet 1.0.43 for agency background-fix pilot"
+          git push origin HEAD:main

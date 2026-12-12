@@ -1,0 +1,49 @@
+{
+  "version": "1.0.40",
+  "base_size": 3427868,
+  "base_blob": "f44060cd9d81428cc075305daf8a1b8019060e75",
+  "base_sha256": "d6f65db6cbf474d63696f8f18ac887e8612fa0d296ba600f09c12bf11763e783",
+  "patches": {
+    "app/src/main/assets/photo-background.js": [
+      [
+        "let psDenseBusy=false,psDenseRetryAfter=0;",
+        "// Keep at most one dense model, never retain a portrait or landmarks.\nfunction psDenseCache(clock=()=>Date.now(),schedule=(fn,ms)=>setTimeout(fn,ms),cancel=t=>clearTimeout(t)){\n let slot=null,timer=null,generation=0;\n const close=m=>{try{m?.close();}catch(_){}};\n function clear(){if(timer!==null)cancel(timer);timer=null;const old=slot;slot=null;if(old)close(old.model);}\n function invalidate(){generation++;clear();}\n function take(){const old=slot;slot=null;if(timer!==null)cancel(timer);timer=null;\n  if(old&&(clock()-old.born>=45000||old.uses>=4)){close(old.model);return null;}return old;}\n function put(entry,epoch){clear();if(!entry)return;\n  const left=45000-(clock()-entry.born);\n  if(epoch!==generation||left<=0||entry.uses>=4){close(entry.model);return;}\n  slot=entry;timer=schedule(clear,Math.min(15000,left));}\n return {take,put,invalidate,epoch:()=>generation,close};\n}\nconst psDensePool=psDenseCache();let psDenseLifecycle=false;\nlet psDenseBusy=false,psDenseRetryAfter=0;"
+      ],
+      [
+        " psDenseBusy=true;let expired=false,timer,model;",
+        " if(!psDenseLifecycle){psDenseLifecycle=true;document.addEventListener('visibilitychange',()=>{if(document.hidden)psDensePool.invalidate();});window.addEventListener('pagehide',()=>psDensePool.invalidate());}\n psDenseBusy=true;let expired=false,timer,entry=psDensePool.take(),usable=false;const epoch=psDensePool.epoch();\n const active=()=>!expired&&!document.hidden&&epoch===psDensePool.epoch();"
+      ],
+      [
+        "   const lib=await import('/ai/vision_bundle.mjs');\n   if(expired||document.hidden||typeof lib.FaceLandmarker?.createFromOptions!=='function')return null;\n   const files=await lib.FilesetResolver.forVisionTasks('/ai/wasm');\n   if(expired||document.hidden)return null;\n   model=await lib.FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'/ps-tablet-local/face_landmarker.task',delegate:'CPU'},runningMode:'IMAGE',numFaces:2,minFaceDetectionConfidence:.65,minFacePresenceConfidence:.65,outputFaceBlendshapes:true});\n   if(expired||document.hidden)return null;\n   return psDenseEyeAssessment(model.detect(c),face,c.width,c.height);",
+        "   if(!entry){\n    const lib=await import('/ai/vision_bundle.mjs');\n    if(!active()||typeof lib.FaceLandmarker?.createFromOptions!=='function')return null;\n    const files=await lib.FilesetResolver.forVisionTasks('/ai/wasm');\n    if(!active())return null;\n    const model=await lib.FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'/ps-tablet-local/face_landmarker.task',delegate:'CPU'},runningMode:'IMAGE',numFaces:2,minFaceDetectionConfidence:.65,minFacePresenceConfidence:.65,outputFaceBlendshapes:true});\n    entry={model,born:Date.now(),uses:0};\n   }\n   if(!active())return null;\n   const result=entry.model.detect(c);entry.uses++;usable=true;\n   return active()?psDenseEyeAssessment(result,face,c.width,c.height):null;"
+      ],
+      [
+        "  finally{try{model?.close();}catch(_){}psDenseBusy=false;}",
+        "  finally{if(entry){if(usable&&active())psDensePool.put(entry,epoch);else psDensePool.close(entry.model);}psDenseBusy=false;}"
+      ],
+      [
+        "  if(denseEyes?.status==='possible-closed')finalQuality.warnings.push('Possibile occhio chiuso: controlla lo scatto e ripeti se necessario');",
+        "  if(denseEyes?.status==='possible-closed')finalQuality.warnings.push('Possibile occhio chiuso: controlla lo scatto e ripeti se necessario');\n  if(denseEyes?.status==='uncertain')finalQuality.eyeReviewRequired=true;"
+      ],
+      [
+        " if((a.eyeStatus==='open-estimate'||a.eyeStatus==='possible-closed')&&b.eyeStatus!==a.eyeStatus)return false;",
+        " if((a.eyeStatus==='open-estimate'||a.eyeStatus==='possible-closed')&&b.eyeStatus!==a.eyeStatus)return false;\n if(a.eyeStatus==='uncertain'&&b.eyeStatus==='unavailable')return false;"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/TabletUpdates.java": [
+      [
+        "return \"1.0.39\";",
+        "return \"1.0.40\";"
+      ]
+    ],
+    "app/build.gradle": [
+      [
+        "versionCode 40; versionName '1.0.39'",
+        "versionCode 41; versionName '1.0.40'"
+      ]
+    ]
+  },
+  "files": {
+    "tests/dense-cache.test.cjs": "'use strict';\nconst fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');\nconst src=fs.readFileSync('app/src/main/assets/photo-background.js','utf8');\nconst ctx={setTimeout,clearTimeout};vm.createContext(ctx);\nvm.runInContext(src.slice(src.indexOf('function psDenseCache('),src.indexOf('const psDensePool='))+';this.cache=psDenseCache;',ctx);\nlet n=0;function ck(x){assert(x);n++;}\nfor(let k=0;k<2000;k++){\n let now=0,id=0,closed=0,timers=new Map();\n const pool=ctx.cache(()=>now,(f,ms)=>{timers.set(++id,{f,ms});return id;},i=>timers.delete(i));\n const entry={model:{close(){closed++;}},born:0,uses:1},epoch=pool.epoch();\n pool.put(entry,epoch);ck(timers.size===1);ck([...timers.values()][0].ms===15000);\n ck(pool.take()===entry&&timers.size===0&&closed===0);\n entry.uses=2;pool.put(entry,epoch);pool.invalidate();ck(closed===1&&timers.size===0&&pool.take()===null);\n const late={model:{close(){closed++;}},born:0,uses:1};pool.put(late,epoch);ck(closed===2&&pool.take()===null);\n const last={model:{close(){closed++;}},born:0,uses:4};pool.put(last,pool.epoch());ck(closed===3&&pool.take()===null);\n const aged={model:{close(){closed++;}},born:0,uses:1};now=44000;pool.put(aged,pool.epoch());ck([...timers.values()][0].ms===1000);\n now=45001;ck(pool.take()===null&&closed===4&&timers.size===0);\n const fresh={model:{close(){closed++;}},born:now,uses:1};pool.put(fresh,pool.epoch());\n [...timers.values()][0].f();ck(closed===5&&pool.take()===null&&timers.size===0);\n}\nconsole.log('Dense model lease, bounded reuse and lifecycle:',n,'assertions passed');\n"
+  }
+}

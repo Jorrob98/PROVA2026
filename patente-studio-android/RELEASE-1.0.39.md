@@ -1,0 +1,3 @@
+# Patente Studio Tablet 1.0.39 — agency pilot
+
+Official dense face-landmarker model bundled and SHA-256 verified; dual-evidence possible eye-closure advisory, persistent operator report, and observed hair margin fallback without additional cropping. 44/46 local portraits returned anatomical estimates (33 open, 11 uncertain, 2 unavailable); no labeled closed-eye accuracy claimed. Matched real browser flow improved from 1/6 to 6/6 completed with margin warnings; no automatic rotation accepted. Lab used exact PC runtime and model with local blob transport; Android WebView and physical LAN remain untested. Native build, synthetic regression and original Android signature verified. No client images included. No PC or website release changes. Prior packages retained.

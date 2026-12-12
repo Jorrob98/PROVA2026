@@ -1,0 +1,55 @@
+{
+  "version": "1.0.44",
+  "base_size": 3437539,
+  "base_blob": "5956e7d7ac97c0984e18022cdd4e6427ed40422b",
+  "base_sha256": "502ef72294e30ec60e95d4af11b844d9512db923fc1426e02d892db74455bc56",
+  "patches": {
+    "app/src/main/assets/photo-background.js": [
+      [
+        "function psReduced(c){",
+        "// Verify fine detail before allowing a full-resolution PC canvas into the editor.\n// A reduced pixel with little whitening protects its entire 3x3 source cell.\n// Scan narrow stripes to avoid two full readbacks.\nfunction psRemoteDetailGuard(original,remote,lowA,lowB){\n const w=780,h=945,lw=260,lh=315;\n if(original?.width!==w||original?.height!==h||remote?.width!==w||remote?.height!==h||lowA?.length!==lw*lh*4||lowB?.length!==lowA.length)return false;\n const protectedCells=new Uint8Array(lw*lh);\n for(let y=0;y<lh;y++)for(let x=0;x<lw;x++){\n  const k=(y*lw+x)*4;\n  if(Math.max(Math.abs(lowA[k]-lowB[k]),Math.abs(lowA[k+1]-lowB[k+1]),Math.abs(lowA[k+2]-lowB[k+2]))>4)continue;\n  protectedCells[y*lw+x]=1;\n }\n const a=original.getContext('2d'),b=remote.getContext('2d');if(!a||!b)return false;\n for(let y=0;y<h;y+=9){\n  const rows=Math.min(9,h-y),p=a.getImageData(0,y,w,rows).data,q=b.getImageData(0,y,w,rows).data;\n  if(p.length!==w*rows*4||q.length!==p.length)return false;\n  for(let j=0;j<rows;j++)for(let x=0;x<w;x++){\n   const k=(j*w+x)*4,keep=protectedCells[Math.floor((y+j)/3)*lw+Math.floor(x/3)];\n   if(p[k+3]!==255||q[k+3]!==255)return false;\n   for(let c=0;c<3;c++){const d=q[k+c]-p[k+c];if(d< -2||(keep&&d>2))return false;}\n  }\n }\n return true;\n}\nfunction psReduced(c){"
+      ],
+      [
+        "  const report=psRemoteGuard(pixels(small),pixels(expected.canvas),pixels(reduced));\n  if(!report)return null;",
+        "  const lowA=pixels(small),lowB=pixels(expected.canvas);\n  const report=psRemoteGuard(lowA,lowB,pixels(reduced));\n  if(!report||!psRemoteDetailGuard(src,proposal.canvas,lowA,lowB))return null;"
+      ],
+      [
+        " return lines.join(' · ');",
+        " if(q.processingPath==='pc-verified')lines.unshift('Elaborazione PC · risultato verificato dal tablet');\n else if(q.processingPath==='local')lines.unshift('Elaborazione locale sul tablet');\n if(Number.isFinite(q.processingMs)&&q.processingMs>=0)lines.push('Tempo elaborazione: '+(q.processingMs/1000).toFixed(1)+' s');\n return lines.join(' · ');"
+      ],
+      [
+        " inFlight=true;const qualityTicket=psQualityBegin();",
+        " inFlight=true;const qualityTicket=psQualityBegin(),started=performance.now();"
+      ],
+      [
+        "  if(result.quality?.warnings?.length&&typeof onStatus==='function')",
+        "  if(qualityTicket.epoch&&(qualityTicket.epoch!==window.psAcquisitionEpoch?.()||qualityTicket.revision!==psQualityRevision)){psReleasePhoto(result);throw Error('Pratica o fotografia cambiata durante l’elaborazione: ripeti il controllo.');}\n  if(result.quality){result.quality.processingPath=result.processedOnPC?'pc-verified':'local';result.quality.processingMs=Math.max(0,performance.now()-started);}\n  if(result.quality?.warnings?.length&&typeof onStatus==='function')"
+      ]
+    ],
+    "tests/native-pc-path.test.cjs": [
+      [
+        "getImageData(){return {data:c.p}}",
+        "getImageData(x,y,w,h){if(c.width===780&&w===780){const d=new Uint8ClampedArray(w*h*4);for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=(Math.floor((y+j)/3)*260+Math.floor(i/3))*4;d.set(c.p.subarray(k,k+4),(j*w+i)*4);}return {data:d};}return {data:c.p}}"
+      ],
+      [
+        "for(let i=0;i<Math.floor(clean.length/8)*4;i+=4)clean.set([255,255,255,255],i);",
+        "for(let y=0;y<150;y++)for(let x=0;x<260;x++)clean.set([255,255,255,255],(y*260+x)*4);"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/TabletUpdates.java": [
+      [
+        "return \"1.0.43\";",
+        "return \"1.0.44\";"
+      ]
+    ],
+    "app/build.gradle": [
+      [
+        "versionCode 44; versionName '1.0.43'",
+        "versionCode 45; versionName '1.0.44'"
+      ]
+    ]
+  },
+  "files": {
+    "tests/native-pc-detail.test.cjs": "'use strict';\nconst fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');\nconst src=fs.readFileSync('app/src/main/assets/photo-background.js','utf8');const ctx={};vm.createContext(ctx);\nvm.runInContext(src.slice(src.indexOf('function psRemoteGuard('),src.indexOf('function psReduced('))+';this.low=psRemoteGuard;this.full=psRemoteDetailGuard;',ctx);\nconst w=780,h=945,lw=260,lh=315;\nconst a=new Uint8ClampedArray(w*h*4),b=new Uint8ClampedArray(a.length),la=new Uint8ClampedArray(lw*lh*4),lb=new Uint8ClampedArray(la.length);\nfor(let i=0;i<a.length;i+=4){a.set([80,100,120,255],i);b.set(i/4/w<450?[255,255,255,255]:[80,100,120,255],i);}\nfor(let i=0;i<la.length;i+=4){la.set([80,100,120,255],i);lb.set(i/4/lw<150?[255,255,255,255]:[80,100,120,255],i);}\nlet maxRead=0;function canvas(p){return {width:w,height:h,getContext(){return {getImageData(x,y,W,H){assert.equal(x,0);assert.equal(W,w);maxRead=Math.max(maxRead,H);return {data:p.subarray(y*w*4,(y+H)*w*4)};}}}}}\nconst start=performance.now();assert(ctx.low(la,lb,lb));assert(ctx.full(canvas(a),canvas(b),la,lb));const validMs=performance.now()-start;\nlet n=0;for(let i=0;i<30;i++){\n const x=(i*17)%w,y=600+(i*11)%300,k=(y*w+x)*4,small=(Math.floor(y/3)*lw+Math.floor(x/3))*4;\n const proposal=lb.slice();proposal[small]+=1;b[k]+=9;\n assert(ctx.low(la,lb,proposal),'single fine detail edit hidden by reduced pixel average');assert(!ctx.full(canvas(a),canvas(b),la,lb),'full resolution catches edit');b[k]-=9;n+=2;\n}\nb[0]=0;assert(!ctx.full(canvas(a),canvas(b),la,lb));b[0]=255;assert(maxRead===9);assert(!ctx.full(canvas(a),canvas(b),la,lb.subarray(4)));\nconsole.log('Full-resolution protected detail: 30/30 hidden edits rejected; max stripe 9 rows; '+(n+5)+' checks; valid synthetic guard '+validMs.toFixed(1)+' ms (Node, not tablet)');\n"
+  }
+}

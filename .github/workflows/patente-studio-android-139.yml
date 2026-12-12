@@ -95,6 +95,7 @@ jobs:
           node tests/jpeg-audit.test.cjs | tee /tmp/android-out/jpeg-audit-tests.txt
           node tests/safe-level.test.cjs | tee /tmp/android-out/safe-level-tests.txt
           node tests/dense-eyes.test.cjs | tee /tmp/android-out/dense-eyes-tests.txt
+          node tests/margin-report.test.cjs | tee /tmp/android-out/margin-report-tests.txt
           node tests/million-receipts.test.cjs | tee /tmp/android-out/million-receipts-tests.txt
           javac -d /tmp/ps139-test app/src/main/java/it/jorrob/patentetab/GalleryCopy.java tests/GalleryCopyTest.java
           java -cp /tmp/ps139-test it.jorrob.patentetab.GalleryCopyTest | tee /tmp/android-out/gallery-copy-tests.txt

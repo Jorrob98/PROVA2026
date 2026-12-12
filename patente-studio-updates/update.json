@@ -1,8 +1,0 @@
-{
-  "version": "0.9.13",
-  "file": "PatenteStudio-Originale-LAN-0.9.13-Windows.exe",
-  "sha256": "75fdf94f5f7047bb2d5794b1a1bf77069f5a3a39b7a0fcca6a80ccb3693b98a1",
-  "notes": "Manutenzione 0.9.13: archivio condiviso SMB con attivazione esplicita, backup verificato, recupero foto e firma, protezione conflitti e riconnessione. Collaudo Windows e SMB di laboratorio superato. Aggiornare tutte le postazioni prima di attivare archivio condiviso; collaudo in agenzia ancora necessario. Android invariato.",
-  "url": "https://raw.githubusercontent.com/Jorrob98/PROVA2026/ca49f02e6b23eebbbff970bf081854beec2f2c83/patente-studio-maintenance-0913-ci/verified/PatenteStudio-Originale-LAN-0.9.13-Windows.exe",
-  "signature": "NBIQ9LHvcArDgVbNAETWCQAVxEROLPAKvApjGphqIWL/j2JSLJEsAPAttVkaPGvCiv5ar0ABs9va6V3JMUpZDQ=="
-}

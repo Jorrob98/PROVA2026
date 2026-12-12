@@ -1,0 +1,68 @@
+{
+  "version": "1.0.36",
+  "base_size": 80578,
+  "base_blob": "e65558c7decef91f524f54034a04116ffb4cc448",
+  "base_sha256": "2568699f4d385fbf266c93c6ea0a865917c96dbbc9a13429c819fb306952c3a5",
+  "patches": {
+    "app/src/main/assets/live-original.js": [
+      [
+        " function frameSize(w,h){",
+        " function matchesArchiveAck(w,a){return !!w&&!!a&&typeof w.attempt==='string'&&/^[a-f0-9]{32}$/.test(w.attempt)&&a.attempt===w.attempt&&a.epoch===w.epoch&&typeof a.ok==='boolean';}\n function frameSize(w,h){"
+      ],
+      [
+        "{sameIdentity,frameSize,jpegPayload,observeCapture}",
+        "{sameIdentity,frameSize,jpegPayload,observeCapture,matchesArchiveAck}"
+      ],
+      [
+        "if(waiting&&a.epoch===waiting.epoch&&typeof a.ok==='boolean')",
+        "if(matchesArchiveAck(waiting,a))"
+      ],
+      [
+        "  waiting=who;window.psLiveArchivePending=true;",
+        "  try{who.attempt=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');}catch(_){report(who,'Recupero non disponibile: conserva la fotografia.');return;}\n  waiting=who;window.psLiveArchivePending=true;"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/MainActivity.java": [
+      [
+        "name=req.getString(\"name\"),jpeg=req.getString(\"jpeg\");",
+        "name=req.getString(\"name\"),jpeg=req.getString(\"jpeg\"),attempt=req.getString(\"attempt\");"
+      ],
+      [
+        "if(!epoch.matches(\"[a-f0-9]{32}\")||jpeg.length()<8",
+        "if(!epoch.matches(\"[a-f0-9]{32}\")||!attempt.matches(\"[a-f0-9]{32}\")||jpeg.length()<8"
+      ],
+      [
+        "CaptureArchive.Entry entry=null;boolean ok=false;",
+        "CaptureArchive.Entry entry=null;boolean ok=false,durable=false;"
+      ],
+      [
+        "out.write(bytes);out.getFD().sync();}\n       File checked=",
+        "out.write(bytes);out.getFD().sync();}durable=true;\n       File checked="
+      ],
+      [
+        "}catch(Exception ignored){captureArchive.discardImport(entry);}\n      final boolean saved=ok;",
+        "}catch(Exception ignored){if(!durable)captureArchive.discardImport(entry);}\n      final boolean saved=ok;"
+      ],
+      [
+        ".put(\"epoch\",epoch).put(\"ok\",saved)",
+        ".put(\"epoch\",epoch).put(\"attempt\",attempt).put(\"ok\",saved)"
+      ]
+    ],
+    "app/src/main/java/it/jorrob/patentetab/TabletUpdates.java": [
+      [
+        "return \"1.0.35\";",
+        "return \"1.0.36\";"
+      ]
+    ],
+    "app/build.gradle": [
+      [
+        "versionCode 36; versionName '1.0.35'",
+        "versionCode 37; versionName '1.0.36'"
+      ]
+    ]
+  },
+  "files": {
+    "tests/archive-ack.test.cjs": "'use strict';\nconst assert=require('node:assert/strict'),{matchesArchiveAck}=require('../app/src/main/assets/live-original.js');\nlet n=0;for(let i=0;i<10000;i++){const epoch='a'.repeat(32),attempt=i.toString(16).padStart(32,'0'),stale=(i+1).toString(16).padStart(32,'0'),w={epoch,attempt};\nassert(matchesArchiveAck(w,{epoch,attempt,ok:true}));n++;\nassert(matchesArchiveAck(w,{epoch,attempt,ok:false}));n++;\nassert(!matchesArchiveAck(w,{epoch,attempt:stale,ok:true}));n++;\nassert(!matchesArchiveAck(w,{epoch:'b'.repeat(32),attempt,ok:true}));n++;\nassert(!matchesArchiveAck(w,{epoch,attempt,ok:'true'}));n++;\nassert(!matchesArchiveAck(w,{epoch,ok:true}));n++;\nassert(!matchesArchiveAck(null,{epoch,attempt,ok:true}));n++;\n}console.log('Archive acknowledgment isolation:',n,'assertions passed');\n",
+    "tests/million-receipts.test.cjs": "'use strict';\nconst assert=require('node:assert/strict'),{wrapFetch}=require('../app/src/main/assets/receipt-guard.js');\n(async()=>{let calls=0,rejected=0,confirmed=0;const origin='https://192.168.1.1:18886';\nfor(let i=0;i<200000;i++){\n const id=i.toString(16).padStart(32,'0'),p={client_request_id:id,name:'TEST',surname:'SINTETICO',photo:'data:image/jpeg;base64,AAAA',signature:'data:image/jpeg;base64,AAAA'};\n const r={id:'job-'+i,client_request_id:id,name:p.name,surname:p.surname,photo_bytes:30000,signature_bytes:10000,photo_filename:'FOTO TEST SINTETICO.jpg',signature_filename:'FIRMA TEST SINTETICO.jpg'};\n const f=wrapFetch(async(_,opts)=>{calls++;switch((calls-1)%5){case 0:throw new TypeError('Wi-Fi interrotto');case 1:return {ok:true,clone(){return {json:async()=>({...r,client_request_id:'f'.repeat(32)})}}};case 2:return {ok:true,clone(){return {json:async()=>({...r,photo_bytes:35001})}}};case 3:return {ok:false,status:409};default:return {ok:true,clone(){return {json:async()=>r}}};}},origin,()=>{rejected++;});\n const opts={method:'POST',body:JSON.stringify(p)};\n for(let k=0;k<5;k++){try{const x=await f('/api/jobs',opts);if(x.ok){assert.equal(k,4);confirmed++;}else assert.equal(k,3);}catch(e){if(k>=3)throw e;}}\n}\nassert.equal(calls,1000000);assert.equal(rejected,400000);assert.equal(confirmed,200000);\nconsole.log('Simulated fetch requests:',calls,'invalid receipts rejected:',rejected,'valid confirmations:',confirmed);\n})().catch(e=>{console.error(e);process.exitCode=1;});\n"
+  }
+}
